@@ -16,7 +16,9 @@ import shutil
 import subprocess
 import sys
 
+# The release this port is built from (USA) and the Europe release (vanilla profile, see twotowers/src/eu_stubs.c)
 XBE_SHA256 = "ae2d1b5304b3e9572339b693a6a45ad0869bdaeec89aae374b5c14feebbb8d30"
+XBE_SHA256_EU = "6bcf4cd9f3fa8983b5beea426cd225e0c7e55df5d316ca0a071a3fae3a1003f4"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TK = os.path.join(ROOT, "xboxrecomp-0.12.0")
 GAME = os.path.join(ROOT, "twotowers")
@@ -51,16 +53,17 @@ def main():
     xbe = find_xbe(sys.argv[1])
     data = open(xbe, "rb").read()
     digest = hashlib.sha256(data).hexdigest()
-    if digest != XBE_SHA256:
-        sys.exit("That default.xbe is not the USA retail release this port is built from\n"
-                 "(SHA-256 %s, expected %s)." % (digest, XBE_SHA256))
+    eu = digest == XBE_SHA256_EU
+    if digest != XBE_SHA256 and not eu:
+        sys.exit("That default.xbe is neither the USA nor the Europe retail release this port supports\n"
+                 "(SHA-256 %s, expected %s or %s)." % (digest, XBE_SHA256, XBE_SHA256_EU))
     os.makedirs(os.path.join(TK, "game_files"), exist_ok=True)
     dst = os.path.join(TK, "game_files", "default.xbe")
     if os.path.abspath(xbe) != os.path.abspath(dst):
         shutil.copyfile(xbe, dst)
-    print("default.xbe OK (USA retail). Generating code -- this takes several minutes.")
+    print("default.xbe OK (%s retail). Generating code -- this takes several minutes." % ("Europe" if eu else "USA"))
     py = sys.executable
-    seeds = os.path.join(GAME, "config", "seed_functions.json")
+    seeds = os.path.join(GAME, "config", "seed_functions_eu.json" if eu else "seed_functions.json")
     gen = os.path.join(GAME, "src", "recomp", "gen")
     run([py, "-m", "tools.xbe_parser", "game_files/default.xbe", "--json", "game_files/default_analysis.json"])
     run([py, "-m", "tools.disasm", "game_files/default.xbe", "--force", "--seed-functions", seeds])
@@ -70,13 +73,13 @@ def main():
         run([py, os.path.join("tools", "ghidra_naming", "merge_names.py"), "--apply"])
     shutil.rmtree(gen, ignore_errors=True)
     run([py, "-m", "tools.recomp", "game_files/default.xbe", "--all", "--split", "250", "--gen-dir", gen,
-         "--exclude-manual", os.path.join(GAME, "src", "twotowers_manual.c")],
+         "--exclude-manual", os.path.join(GAME, "src", "eu_stubs.c" if eu else "twotowers_manual.c")],
         quiet_filter=["functions (", "unresolved"])
     run([py, os.path.join(GAME, "postproc_apu.py"), gen], quiet_filter=["rewritten"])
     run([py, os.path.join(GAME, "postproc_x87.py"), gen], quiet_filter=["x87"])
     run([py, os.path.join(GAME, "postproc_regs.py"), gen], quiet_filter=["registers"])
     n = len([f for f in os.listdir(gen) if f.endswith(".c")])
-    print("Done: %d source files in twotowers/src/recomp/gen. Now build with CMake (README.md)." % n)
+    print("Done: %d source files in twotowers/src/recomp/gen. Now build with CMake (README.md)%s." % (n, " and -DTT_EU=ON" if eu else ""))
 
 
 if __name__ == "__main__":

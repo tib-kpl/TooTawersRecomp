@@ -77,7 +77,7 @@ def axml(tree):
     body = pool() + resmap() + b"".join(out)
     return struct.pack("<HHI", 0x0003, 8, 8 + len(body)) + body
 
-def manifest(pkg, label, vcode, vname, lib, min_sdk=26, target_sdk=35, icon=False):
+def manifest(pkg, label, vcode, vname, lib, min_sdk=26, target_sdk=35, icon=False, picker=False):
     A = True
     act = ("activity", [
         (A, "name", T_STR, "android.app.NativeActivity"), (A, "label", T_STR, label), (A, "exported", T_BOOL, True),
@@ -93,10 +93,15 @@ def manifest(pkg, label, vcode, vname, lib, min_sdk=26, target_sdk=35, icon=Fals
             ("category", [(A, "name", T_STR, "android.intent.category.LAUNCHER")], []),
         ]),
     ])
-    app_attrs = [(A, "label", T_STR, label), (A, "hasCode", T_BOOL, False), (A, "extractNativeLibs", T_BOOL, True),
+    kids = [act]
+    if picker:   # the disc image chooser (android/java/.../PickerActivity.java, packaging/picker.dex)
+        kids.append(("activity", [
+            (A, "name", T_STR, "com.twotowers.recomp.PickerActivity"), (A, "exported", T_BOOL, False),
+            (A, "configChanges", T_HEX, 0x0FF0), (A, "theme", T_REF, 0x01030007)], []))
+    app_attrs = [(A, "label", T_STR, label), (A, "hasCode", T_BOOL, bool(picker)), (A, "extractNativeLibs", T_BOOL, True),
                  (A, "isGame", T_BOOL, True), (A, "appCategory", T_DEC, 0), (A, "hardwareAccelerated", T_BOOL, True)]
     if icon: app_attrs += [(A, "icon", T_REF, 0x7f010000), (A, "roundIcon", T_REF, 0x7f010001)]
-    app = ("application", app_attrs, [act])
+    app = ("application", app_attrs, kids)
     root = ("manifest", [(False, "package", T_STR, pkg), (A, "versionCode", T_DEC, vcode), (A, "versionName", T_STR, vname)], [
         ("uses-sdk", [(A, "minSdkVersion", T_DEC, min_sdk), (A, "targetSdkVersion", T_DEC, target_sdk)], []),
         ("uses-feature", [(A, "glEsVersion", T_HEX, 0x00030000), (A, "required", T_BOOL, True)], []),
@@ -218,6 +223,7 @@ def main():
     ap.add_argument("--vcode", type=int, default=1); ap.add_argument("--vname", default="0.1")
     ap.add_argument("--libname", default="twotowers")
     ap.add_argument("--icondir", default="")
+    ap.add_argument("--dex", default="")   # classes.dex: the disc image chooser
     a = ap.parse_args()
     if not os.path.exists(a.key): make_key(a.key, a.cert)
     tmp = a.out + ".tmp"
@@ -229,7 +235,8 @@ def main():
                 pad = (-(off + 4)) % 4
                 zi.extra = struct.pack("<HH", 0xD935, pad) + b"\0" * pad
             z.writestr(zi, data)
-        add("AndroidManifest.xml", manifest(a.package, a.label, a.vcode, a.vname, a.libname, icon=bool(a.icondir)))
+        add("AndroidManifest.xml", manifest(a.package, a.label, a.vcode, a.vname, a.libname, icon=bool(a.icondir), picker=bool(a.dex)))
+        if a.dex: add("classes.dex", open(a.dex, "rb").read())
         if a.icondir:
             dens = [("mdpi", 160), ("hdpi", 240), ("xhdpi", 320), ("xxhdpi", 480), ("xxxhdpi", 640)]
             ent = {"ic_launcher": {}, "ic_launcher_round": {}, "ic_launcher_foreground": {}, "ic_launcher_background": {}}

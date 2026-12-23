@@ -9,6 +9,7 @@
  * EEPROM-based encryption on PC.
  */
 
+#include <stdlib.h>
 #include "kernel.h"
 #include <string.h>
 
@@ -136,9 +137,12 @@ NTSTATUS __stdcall xbox_ExQueryNonVolatileSetting(
 
     switch (ValueIndex) {
     case XC_LANGUAGE:
-        /* English = 1 */
+        /* English = 1 (the dashboard's language: 2 Japanese, 3 German, 4 French, 5 Spanish, 6 Italian, 7 Korean, 8 Chinese,
+         * 9 Portuguese). RECOMP_XBOX_LANGUAGE sets it: a title that follows the console's language (the Europe release of
+         * The Two Towers picks its disc folder -- uk, fr, de ... -- from it) then starts in the player's. */
         if (ValueLength >= sizeof(ULONG)) {
-            *(PULONG)Value = 1;
+            const char *lv = getenv("RECOMP_XBOX_LANGUAGE");
+            *(PULONG)Value = (lv && atoi(lv) >= 1 && atoi(lv) <= 9) ? (ULONG)atoi(lv) : 1;
             if (Type) *Type = 4; /* REG_DWORD */
             if (ResultLength) *ResultLength = sizeof(ULONG);
         }

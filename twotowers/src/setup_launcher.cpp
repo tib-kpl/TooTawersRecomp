@@ -31,7 +31,13 @@
 namespace fs = std::filesystem;
 #include "../tools/ultra_textures/ultra_build.h"
 
+#ifdef TT_EU   /* the build is of the Europe release's lift (CMake -DTT_EU=ON) */
+static const char *kXbeSha256 = "6bcf4cd9f3fa8983b5beea426cd225e0c7e55df5d316ca0a071a3fae3a1003f4";
+#define TT_REGION "Europe"
+#else
 static const char *kXbeSha256 = "ae2d1b5304b3e9572339b693a6a45ad0869bdaeec89aae374b5c14feebbb8d30";
+#define TT_REGION "USA"
+#endif
 static const wchar_t *kTitle = L"The Two Towers Recompiled";
 
 // ───────────────────────────── XISO (XDVDFS) reader ─────────────────────────────
@@ -241,7 +247,7 @@ static bool xbeOk(const fs::path &dir, std::string *why)
     std::ifstream in(x, std::ios::binary);
     std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (sha256Hex(d) != kXbeSha256) {
-        if (why) *why = T8("That default.xbe is not the USA retail release this port was built from.");
+        if (why) *why = T8("That default.xbe is not the " TT_REGION " retail release this port was built from.");
         return false;
     }
     return true;
@@ -278,7 +284,11 @@ static void refreshStatus()
         setStatus(std::wstring(T(L"Game files ready:  ")) + g.wstring());
         EnableWindow(g_play, TRUE);
     } else {
+#ifdef TT_EU
+        setStatus(T(L"Game files not installed yet. Select your The Two Towers (Europe) Xbox ISO or extracted disc folder."));
+#else
         setStatus(T(L"Game files not installed yet. Select your The Two Towers (USA) Xbox ISO or extracted disc folder."));
+#endif
         EnableWindow(g_play, FALSE);
     }
 }
@@ -295,7 +305,7 @@ static void extractIso(fs::path iso)
     std::vector<uint8_t> xd(xbe->size);
     readAt(in, xbe->offset, xd.data(), xd.size());
     if (sha256Hex(xd) != kXbeSha256) {
-        postStatus(T8("Error: this ISO is not the USA retail The Two Towers disc this port supports."));
+        postStatus(T8("Error: this ISO is not the " TT_REGION " retail The Two Towers disc this port supports."));
         PostMessageW(g_hwnd, WM_DONE, 0, 0);
         return;
     }

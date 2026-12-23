@@ -414,7 +414,24 @@ static void twotowers_setup_paths_and_log(void)
         if (mb > 3) { snprintf(rng, sizeof rng, "0x389000-0x%X", 0x399000u + ((unsigned)mb << 21)); _putenv_s("RECOMP_PB_RANGE", rng); }
         else _putenv_s("RECOMP_PB_RANGE", "0x389000-0x999000");
     }
+    {   /* the console's language, for the Xbox's own settings call (ExQueryNonVolatileSetting): the game's Language setting */
+        char lg[32] = "";
+        GetPrivateProfileStringA("Language", "language", "", lg, sizeof(lg), g_ini_path);
+        if (lg[0] && !getenv("RECOMP_XBOX_LANGUAGE")) {
+            static const struct { const char *p; const char *n; } map[] = { {"ja","2"}, {"de","3"}, {"fr","4"}, {"es","5"}, {"it","6"}, {"ko","7"}, {"zh","8"}, {"pt","9"} };
+            int i; const char *n = "1";
+            for (i = 0; i < 8; i++) if (lg[0] == map[i].p[0] && lg[1] == map[i].p[1]) n = map[i].n;
+            _putenv_s("RECOMP_XBOX_LANGUAGE", n);
+        }
+    }
+#ifdef TT_EU
+    /* the Europe image's D3D (XDK 5120): the device global is 0x00126F88 and its structure is 0xC00 bytes smaller in front of the event */
+    if (!getenv("RECOMP_D3D_IDLE_EVENT")) _putenv_s("RECOMP_D3D_IDLE_EVENT", "0x126F88,0x1964");
+    /* its XPP's 4 KB static pool is the window's first page (0x80000000), not for the USB pool or anything else to take */
+    if (!getenv("RECOMP_CONTIG_RESERVE")) _putenv_s("RECOMP_CONTIG_RESERVE", "0x1000");
+#else
     if (!getenv("RECOMP_D3D_IDLE_EVENT")) _putenv_s("RECOMP_D3D_IDLE_EVENT", "0x124180,0x2564");
+#endif
 
     if (GetPrivateProfileIntA("Input", "keyboard", 1, g_ini_path) && !getenv("RECOMP_KEYBOARD"))
         _putenv_s("RECOMP_KEYBOARD", "1");

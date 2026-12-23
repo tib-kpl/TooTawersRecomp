@@ -383,6 +383,12 @@ static void paths(void)
 /* the language chosen; packs loaded once */
 int tt_lang_on(void)
 {
+#ifdef TT_EU
+    /* the Europe disc carries its own languages (uk / fr / de / es / it folders, chosen by the console's language, which the
+     * Language setting gives it): the port's tables, keyed on the USA game's English text, are not laid over it */
+    s_on = 0;
+    return 0;
+#endif
     if (s_on < 0) {
         char ini[700], p[800];
         const char *e = getenv("TT_LANG");

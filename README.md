@@ -307,6 +307,16 @@ The Android version needs the game's disc files, the same as the PC versions. Th
 
 Your saves stay in the app's folder. Uninstalling the app deletes that folder, saves included, so copy `saves` to your PC first if you want to keep them.
 
+## Europe disc (EU build, vanilla mode)
+
+The European release of the game (`default.xbe` SHA-256 `6bcf4cd9f3fa8983b5beea426cd225e0c7e55df5d316ca0a071a3fae3a1003f4`, title id `0x45410010`, built 2002-12-19, languages En/Fr/De/Es/It/Nl) is a different program from the USA one: its functions and data sit at other addresses, so the same translated code cannot serve both. The releases named `...-eu` are translated from the European `default.xbe` and accept only that disc.
+
+**Vanilla mode:** this build runs the game as the disc made it. The port's own features (frame rate and widescreen options, co-op, the added heroes, Versus / Survival / Conquest, the mods and textures tabs) are written against the USA image's addresses and are not switched on yet; they are being moved over one at a time. The launcher still shows their pages, but they do nothing in this build.
+
+On Android the EU build has its own application id (`com.twotowers.recomp.eu`), so it installs beside the USA app; put the `.iso` in `Android/data/com.twotowers.recomp.eu/files/` (on the SD card if you choose it as the game's storage).
+
+To build it yourself: `python generate.py "path/to/extracted/eu/game"` (it recognises the European `default.xbe` and translates it with `twotowers/config/seed_functions_eu.json`), then configure CMake with `-DTT_EU=ON` (and `-DTT_ANDROID_VERSION=...` for Android).
+
 ## Building from source
 
 The game's code is not included. You translate it from **your own copy** of the game, then compile it. Nothing leaves your machine.

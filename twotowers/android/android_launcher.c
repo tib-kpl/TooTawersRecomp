@@ -377,6 +377,292 @@ int tta_storage_screen(int first_run)
     return tta_storage_save(v[sel].path) ? 1 : 0;
 }
 
+/* ---- the disc image: choosing it (the system's picker) and installing the game from it ----
+ * The first-run screen when the game's files are not there yet (tta_setup_screen), the wait for the picker, and the install with
+ * its progress and Cancel (tta_install_flow). English and French (the phone's language, or the launcher's Language setting once
+ * it has been set). Touch and pad both: up / down, A to choose, B to cancel. */
+extern int tt_android_iso_extract(const char *game, const char *iso, void (*progress)(double, const char *, uint64_t, uint64_t),
+                                  volatile int *cancel, int fr, char *err, int errn);
+extern int tta_disc_pick_start(void);
+extern int tta_disc_pick_poll(int *fd, char *name, size_t n, long long *size);
+extern int tta_game_files_there(void);
+extern int tt_android_iso_find(const char *game, char *out, int n);
+#include <android/configuration.h>
+int tta_ui_fr(void)
+{
+    char lang[3] = "", v[16] = "";
+    char ini[600];
+    snprintf(ini, sizeof ini, "%s/twotowers_recomp.ini", g_tta_dir);
+    GetPrivateProfileStringA("Language", "language", "", v, sizeof v, ini);
+    if (v[0]) return v[0] == 'f' && v[1] == 'r';
+    if (g_tta_act && g_tta_act->assetManager) {
+        AConfiguration *c = AConfiguration_new();
+        AConfiguration_fromAssetManager(c, g_tta_act->assetManager);
+        AConfiguration_getLanguage(c, lang);
+        AConfiguration_delete(c);
+    }
+    return lang[0] == 'f' && lang[1] == 'r';
+}
+#define TR(en, fr) (tta_ui_fr() ? (fr) : (en))
+
+/* text wrapped to a width; returns the y below it */
+static float wrap_text(const char *t, float x, float y, float maxw, float px, float lh, float r, float g, float b)
+{
+    char line[400];
+    const char *p = t;
+    while (*p) {
+        int n = 0, last = -1;
+        line[0] = 0;
+        while (p[n] && p[n] != '\n') {
+            line[n] = p[n]; line[n + 1] = 0;
+            if (p[n] == ' ') last = n;
+            if (tta_ui_text_w(line, px) > maxw && last > 0) { line[last] = 0; n = last; break; }
+            n++;
+            if (n > 380) break;
+        }
+        line[n] = 0;
+        tta_ui_text(line, x, y, px, r, g, b, 1);
+        y += lh;
+        p += n;
+        while (*p == ' ') p++;
+        if (*p == '\n') p++;
+    }
+    return y;
+}
+
+/* the setup screen: 1 choose the disc image; 2 another storage was chosen (set up again); 3 the game's files or a disc image
+ * turned up in the folder meanwhile (look again) */
+int tta_setup_screen(const char *note)
+{
+    int sel = 0, done = 0, w = 0, h = 0, was_launcher = g_tta_launcher, down = 0, nb_btn;
+    uint32_t prev_b;
+    long last_scan = 0;
+    float down_x = 0, down_y = 0;
+    Rect r_btn[2];
+    memset(r_btn, 0, sizeof r_btn);
+    pthread_mutex_lock(&s_tl); s_tqn = 0; pthread_mutex_unlock(&s_tl);
+    g_tta_launcher = 1;
+    prev_b = tta_pad_buttons();
+    while (!done) {
+        TtaVol v[8];
+        int nv = tta_storage_list(v, 8), cur = 0, i, k, nq;
+        float u, px, pad, cw, x0, x1, y, bh;
+        uint32_t b, nbp;
+        struct { int what; float x, y; } q[64];
+        char t[300], fr[32];
+        long now = (long)time(NULL);
+        if (!tta_ui_begin(&w, &h)) { usleep(100000); continue; }
+        if (now != last_scan && now % 2 == 0) {
+            char iso[600];
+            last_scan = now;
+            if (tta_game_files_there() || tt_android_iso_find(g_tta_dir, iso, sizeof iso)) { done = 3; break; }
+        }
+        for (i = 0; i < nv; i++) if (!strcmp(v[i].path, g_tta_dir)) cur = i;
+        u = fminf((float)h / 11.0f, tta_dpi() * 0.36f);
+        px = u * 0.36f; pad = u * 0.55f;
+        cw = fminf(w - pad * 2, u * 17.0f);
+        x0 = (w - cw) * 0.5f; x1 = x0 + cw;
+        tta_ui_box(w * 0.5f, h * 0.5f, w * 0.5f + 4, h * 0.5f + 4, 0, C_BG, 1);
+        y = pad + px * 1.2f;
+        tta_ui_textb(TR("Install the game", "Installer le jeu"), x0, y, px * 1.5f, C_TEXT, 1);
+        y += px * 2.0f;
+        y = wrap_text(TR("The game's disc files are needed: they are not part of this app. Choose your The Two Towers disc image (.iso) "
+                         "wherever it is on this device (the phone, an SD card, the Download folder). The app installs the game from it by itself."
+#ifdef TT_EU
+                         " This version of the app is for the Europe edition of the game."
+#endif
+                         ,
+                         "Les fichiers du disque du jeu sont necessaires : ils ne font pas partie de l'application. Choisissez l'image disque (.iso) "
+                         "de The Two Towers, ou qu'elle soit sur cet appareil (telephone, carte SD, dossier Download). L'application installe le jeu toute seule."
+#ifdef TT_EU
+                         " Cette version de l'application est pour l'edition europeenne du jeu."
+#endif
+                         ), x0, y, cw, px * 0.85f, px * 1.25f, C_MUTED) + px * 0.9f;
+        bh = u * 1.3f;
+        nb_btn = 0;
+        {   /* choose */
+            float cy = y + bh * 0.5f;
+            r_btn[0].x0 = x0; r_btn[0].x1 = x1; r_btn[0].y0 = y; r_btn[0].y1 = y + bh;
+            tta_ui_box((x0 + x1) * 0.5f, cy, cw * 0.5f, bh * 0.5f, u * 0.16f, C_ACCENT, 1);
+            if (sel == 0) tta_ui_ring((x0 + x1) * 0.5f, cy, cw * 0.5f + 3, bh * 0.5f + 3, u * 0.18f, 1, 1, 1, 1);
+            textb_c(TR("Choose the disc image (ISO)", "Choisir l'ISO"), (x0 + x1) * 0.5f, cy + px * 0.42f, px * 1.2f, 0.09f, 0.08f, 0.07f, 1);
+            y += bh + u * 0.3f; nb_btn = 1;
+        }
+        if (nv > 1) {   /* the storage: where the game goes */
+            float cy = y + bh * 0.5f;
+            r_btn[1].x0 = x0; r_btn[1].x1 = x1; r_btn[1].y0 = y; r_btn[1].y1 = y + bh;
+            tta_ui_box((x0 + x1) * 0.5f, cy, cw * 0.5f, bh * 0.5f, u * 0.14f, 1, 1, 1, sel == 1 ? 0.12f : 0.05f);
+            if (sel == 1) tta_ui_ring((x0 + x1) * 0.5f, cy, cw * 0.5f, bh * 0.5f, u * 0.14f, C_ACCENT, 1);
+            tta_fmt_size(v[cur].free_b, fr, sizeof fr);
+            tta_ui_textb(TR("Game storage", "Stockage du jeu"), x0 + u * 0.4f, cy - px * 0.1f, px, C_TEXT, 1);
+            snprintf(t, sizeof t, TR("%s, %s free (about 5 GB needed). Tap to change.", "%s, %s libres (environ 5 Go necessaires). Toucher pour changer."), v[cur].name, fr);
+            tta_ui_text(t, x0 + u * 0.4f, cy + px * 1.1f, px * 0.8f, C_MUTED, 1);
+            y += bh + u * 0.3f; nb_btn = 2;
+        } else {
+            tta_fmt_size(v[0].free_b, fr, sizeof fr);
+            snprintf(t, sizeof t, TR("The game goes in the phone's own storage (%s free, about 5 GB needed).", "Le jeu sera installe dans le stockage du telephone (%s libres, environ 5 Go necessaires)."), fr);
+            tta_ui_text(t, x0, y + px, px * 0.8f, C_MUTED, 1);
+            y += px * 2.0f;
+        }
+        y += px * 0.6f;
+        if (note && note[0]) y = wrap_text(note, x0, y, cw, px * 0.85f, px * 1.25f, 0.92f, 0.55f, 0.40f);
+        y += px * 0.6f;
+        tta_ui_text(TR("Already have the game's files? Put the .iso in the app's folder or the game_files folder; it is found by itself.",
+                       "Vous avez deja les fichiers ? Mettez l'.iso dans le dossier de l'application ou dans game_files : il est trouve tout seul."),
+                    x0, h - pad, px * 0.7f, C_MUTED, 1);
+        tta_ui_end();
+        pthread_mutex_lock(&s_tl);
+        nq = s_tqn; memcpy(q, s_tq, sizeof q); s_tqn = 0;
+        pthread_mutex_unlock(&s_tl);
+        for (k = 0; k < nq; k++) {
+            if (q[k].what == 0) { down = 1; down_x = q[k].x; down_y = q[k].y; }
+            else if (q[k].what == 2 && down) {
+                down = 0;
+                if (in_rect(r_btn[0], down_x, down_y)) { sel = 0; done = 1; }
+                else if (nb_btn > 1 && in_rect(r_btn[1], down_x, down_y)) { sel = 1; done = 2; }
+            } else if (q[k].what == 3) down = 0;
+        }
+        b = tta_pad_buttons(); nbp = b & ~prev_b; prev_b = b;
+        if ((nbp & (1u << SDL_CONTROLLER_BUTTON_DPAD_DOWN)) && nb_btn > 1) sel = (sel + 1) % nb_btn;
+        if ((nbp & (1u << SDL_CONTROLLER_BUTTON_DPAD_UP)) && nb_btn > 1) sel = (sel + nb_btn - 1) % nb_btn;
+        if (nbp & (1u << SDL_CONTROLLER_BUTTON_A)) done = sel == 1 && nb_btn > 1 ? 2 : 1;
+        usleep(16000);
+    }
+    tta_ui_done();
+    g_tta_launcher = was_launcher;
+    if (done == 2) {   /* the storage screen; 1 when another volume was chosen */
+        if (tta_storage_screen(0)) return 2;
+        return tta_setup_screen(note);
+    }
+    return done;
+}
+
+/* a plain screen while something else runs (the picker): a line, and a way out (touch anywhere / B) */
+static void waiting_frame(const char *what)
+{
+    int w, h;
+    float px;
+    if (!tta_ui_begin(&w, &h)) return;
+    px = fminf((float)h / 22.0f, tta_dpi() * 0.14f);
+    tta_ui_box(w * 0.5f, h * 0.5f, w * 0.5f + 4, h * 0.5f + 4, 0, C_BG, 1);
+    textb_c(what, w * 0.5f, h * 0.5f, px * 1.1f, C_TEXT, 1);
+    tta_ui_end();
+}
+
+/* the picker: 1 a file was chosen (path is /proc/self/fd/N, label its name); 0 nothing (cancelled: note empty; failed: note says why) */
+int tta_choose_disc(char *path, size_t pn, char *label, size_t ln, char *note, size_t nn)
+{
+    int fd = -1, r, was_launcher = g_tta_launcher, tries = 0;
+    long long size = 0;
+    char name[400];
+    note[0] = 0;
+    if (!tta_disc_pick_start()) {
+        snprintf(note, nn, "%s", TR("The file picker could not be opened on this device. Put the .iso in the app's folder instead.",
+                                    "Le selecteur de fichiers n'a pas pu etre ouvert. Mettez plutot l'.iso dans le dossier de l'application."));
+        return 0;
+    }
+    g_tta_launcher = 1;
+    for (;;) {
+        r = tta_disc_pick_poll(&fd, name, sizeof name, &size);
+        if (r) break;
+        waiting_frame(TR("Choose the disc image...", "Choisissez l'image disque..."));
+        usleep(100000);
+        (void)tries;
+    }
+    tta_ui_done();
+    g_tta_launcher = was_launcher;
+    if (r == 1) {
+        snprintf(path, pn, "/proc/self/fd/%d", fd);
+        snprintf(label, ln, "%s", name);
+        return 1;
+    }
+    if (r == 3) snprintf(note, nn, "%s %s", TR("The file could not be opened:", "Le fichier n'a pas pu etre ouvert :"), name);
+    return 0;
+}
+
+/* the install: runs the extraction on a thread, shows its progress with Cancel; 0 installed, 1 failed (note says why),
+ * 2 cancelled, 3 not enough space (note) */
+static char s_in_iso[700], s_in_err[900], s_in_file[200];
+static volatile double s_in_frac;
+static volatile uint64_t s_in_done, s_in_total;
+static volatile int s_in_state, s_in_cancel, s_in_code;
+static void in_prog(double f, const char *w, uint64_t d, uint64_t t) { s_in_frac = f; s_in_done = d; s_in_total = t; snprintf(s_in_file, sizeof s_in_file, "%s", w ? w : ""); }
+static void *in_thread(void *a)
+{
+    (void)a;
+    s_in_code = tt_android_iso_extract(g_tta_dir, s_in_iso, in_prog, &s_in_cancel, tta_ui_fr(), s_in_err, sizeof s_in_err);
+    s_in_state = 2;
+    return NULL;
+}
+int tta_install_flow(const char *iso, const char *label, char *note, size_t nn)
+{
+    pthread_t th;
+    int w = 0, h = 0, was_launcher = g_tta_launcher, down = 0;
+    uint32_t prev_b;
+    float down_x = 0, down_y = 0;
+    Rect r_cancel;
+    memset(&r_cancel, 0, sizeof r_cancel);
+    snprintf(s_in_iso, sizeof s_in_iso, "%s", iso);
+    s_in_state = 1; s_in_frac = 0; s_in_done = s_in_total = 0; s_in_cancel = 0; s_in_err[0] = 0; s_in_file[0] = 0;
+    note[0] = 0;
+    tta_log("installing the game's files from %s", label);
+    if (pthread_create(&th, NULL, in_thread, NULL) != 0) { snprintf(note, nn, "thread"); return 1; }
+    pthread_mutex_lock(&s_tl); s_tqn = 0; pthread_mutex_unlock(&s_tl);
+    g_tta_launcher = 1;
+    prev_b = tta_pad_buttons();
+    while (s_in_state == 1) {
+        float u, px, cw, x0, y, bw;
+        char line[400], a[32], bsz[32];
+        int k, nq;
+        uint32_t b, nbp;
+        struct { int what; float x, y; } q[64];
+        if (!tta_ui_begin(&w, &h)) { usleep(100000); continue; }
+        u = fminf((float)h / 11.0f, tta_dpi() * 0.36f);
+        px = fminf((float)h / 22.0f, tta_dpi() * 0.14f);
+        cw = fminf(w * 0.86f, px * 34.0f); x0 = (w - cw) * 0.5f;
+        tta_ui_box(w * 0.5f, h * 0.5f, w * 0.5f + 4, h * 0.5f + 4, 0, C_BG, 1);
+        y = h * 0.5f - px * 4.0f;
+        tta_ui_textb(s_in_cancel ? TR("Cancelling...", "Annulation...") : TR("Installing the game from your disc image", "Installation du jeu depuis votre image disque"), x0, y, px * 1.2f, C_TEXT, 1);
+        y += px * 2.0f;
+        tta_ui_text(label, x0, y, px * 0.85f, C_MUTED, 1);
+        y += px * 1.6f;
+        tta_ui_box(w * 0.5f, y, cw * 0.5f, px * 0.35f, px * 0.35f, 0.16f, 0.17f, 0.19f, 1);
+        if (s_in_frac > 0.005) tta_ui_box(x0 + cw * (float)s_in_frac * 0.5f, y, cw * (float)s_in_frac * 0.5f, px * 0.35f, px * 0.35f, C_ACCENT, 1);
+        y += px * 1.8f;
+        tta_fmt_size(s_in_done, a, sizeof a); tta_fmt_size(s_in_total, bsz, sizeof bsz);
+        snprintf(line, sizeof line, "%d%%   %s / %s", (int)(s_in_frac * 100.0 + 0.5), a, bsz);
+        tta_ui_text(line, x0, y, px * 0.85f, C_TEXT, 1);
+        y += px * 1.4f;
+        tta_ui_text(s_in_file, x0, y, px * 0.8f, C_MUTED, 1);
+        y += px * 1.6f;
+        tta_ui_text(TR("This takes a few minutes. Keep the app open.", "Cela prend quelques minutes. Gardez l'application ouverte."), x0, y, px * 0.8f, C_MUTED, 1);
+        y += px * 2.2f;
+        bw = u * 3.2f;
+        r_cancel.x0 = x0; r_cancel.x1 = x0 + bw; r_cancel.y0 = y - u * 0.4f; r_cancel.y1 = y + u * 0.4f;
+        tta_ui_ring(x0 + bw * 0.5f, y, bw * 0.5f, u * 0.4f, u * 0.14f, C_ACCENT, 1);
+        textb_c(TR("Cancel", "Annuler"), x0 + bw * 0.5f, y + px * 0.36f, px * 0.95f, C_TEXT, 1);
+        tta_ui_end();
+        pthread_mutex_lock(&s_tl);
+        nq = s_tqn; memcpy(q, s_tq, sizeof q); s_tqn = 0;
+        pthread_mutex_unlock(&s_tl);
+        for (k = 0; k < nq; k++) {
+            if (q[k].what == 0) { down = 1; down_x = q[k].x; down_y = q[k].y; }
+            else if (q[k].what == 2 && down) { down = 0; if (in_rect(r_cancel, down_x, down_y)) s_in_cancel = 1; }
+            else if (q[k].what == 3) down = 0;
+        }
+        b = tta_pad_buttons(); nbp = b & ~prev_b; prev_b = b;
+        if (nbp & ((1u << SDL_CONTROLLER_BUTTON_B) | (1u << SDL_CONTROLLER_BUTTON_BACK))) s_in_cancel = 1;
+        usleep(60000);
+    }
+    tta_ui_done();
+    g_tta_launcher = was_launcher;
+    pthread_join(th, NULL);
+    if (s_in_code == 0 && tta_game_files_there()) return 0;
+    if (s_in_code == 2) return 2;
+    snprintf(note, nn, "%s", s_in_err[0] ? s_in_err : TR("Unknown error.", "Erreur inconnue."));
+    return s_in_code == 3 ? 3 : 1;
+}
+
 #define NTAB 5
 static int tab_of(int i) { int t = -1, k; for (k = 0; k <= i; k++) if (!s_items[k].key) t++; return t < 0 ? 0 : t; }
 static const char *tab_name(int t) { int k, n = -1; for (k = 0; k < NI; k++) if (!s_items[k].key && ++n == t) return s_items[k].label; return ""; }

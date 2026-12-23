@@ -13,7 +13,17 @@
 
 namespace fs = std::filesystem;
 
+#ifdef TT_EU   /* the build is of the Europe release's lift (CMake -DTT_EU=ON) */
+static const char *kXbeSha256 = "6bcf4cd9f3fa8983b5beea426cd225e0c7e55df5d316ca0a071a3fae3a1003f4";
+static const char *kXbeSha256Other = "ae2d1b5304b3e9572339b693a6a45ad0869bdaeec89aae374b5c14feebbb8d30";
+#define TT_REGION "Europe"
+#define TT_REGION_OTHER "USA"
+#else
 static const char *kXbeSha256 = "ae2d1b5304b3e9572339b693a6a45ad0869bdaeec89aae374b5c14feebbb8d30";
+static const char *kXbeSha256Other = "6bcf4cd9f3fa8983b5beea426cd225e0c7e55df5d316ca0a071a3fae3a1003f4";
+#define TT_REGION "USA"
+#define TT_REGION_OTHER "Europe"
+#endif
 
 // ───────────────────────────── SHA-256 ─────────────────────────────
 

@@ -89,7 +89,11 @@ extern ptrdiff_t g_xbox_mem_offset;
  * TODO: Set these from your xbe_parser output.
  * Run: py -3 -m tools.xbe_parser game/default.xbe
  */
+#ifdef TT_EU
+#define YOUR_GAME_ENTRY_POINT   0x000FCCF9  /* XBE entry point VA (xbe_parser): the Europe image */
+#else
 #define YOUR_GAME_ENTRY_POINT   0x000FB71D  /* XBE entry point VA (xbe_parser) */
+#endif
 /* The game folder comes from twotowers_recomp.ini [Paths] game_dir (written by
  * the launcher), else game_files\ beside the exe. */
 static char g_game_dir[MAX_PATH], g_xbe_path[MAX_PATH], g_save_dir[MAX_PATH];
@@ -381,6 +385,20 @@ static void print_guest_context(void *rip)
         const uint32_t *sp =
             (const uint32_t *)((uintptr_t)g_xbox_mem_offset + g_esp);
         int shown = 0, i;
+        {   /* (testing) TT_CRASH_DUMP="lo-hi,lo-hi": those guest ranges' words (not the zero ones) */
+            const char *cd = getenv("TT_CRASH_DUMP");
+            while (cd && *cd) {
+                char *e; uint32_t lo = (uint32_t)strtoul(cd, &e, 16), hi = lo, a;
+                if (*e == '-') hi = (uint32_t)strtoul(e + 1, &e, 16);
+                fprintf(stderr, "  [DUMP] %08X-%08X\n", lo, hi);
+                for (a = lo & ~3u; a < hi; a += 4) {
+                    uint32_t v = *(const uint32_t *)((uintptr_t)g_xbox_mem_offset + a);
+                    if (v) fprintf(stderr, "  [DUMP] %08X: %08X\n", a, v);
+                }
+                if (*e != ',') break;
+                cd = e + 1;
+            }
+        }
         fprintf(stderr, "  guest stack (return addresses, innermost first):\n");
         for (i = 0; i < 256 && shown < 24; i++) {
             uint32_t v = sp[i];

@@ -155,7 +155,7 @@ static bool xbeOk(const fs::path &dir, std::string *why)
         s.add((const uint8_t *)b.data(), (size_t)in.gcount());
     }
     if (s.hex() != kXbeSha256) {
-        if (why) *why = "That default.xbe is not the USA retail release this port was built from.";
+        if (why) *why = "That default.xbe is not the " TT_REGION " retail release this port was built from.";
         return false;
     }
     return true;
@@ -194,7 +194,7 @@ static int cmdInstall(const fs::path &iso)
         Sha256 s;
         s.add(xd.data(), xd.size());
         if (s.hex() != kXbeSha256) {
-            std::cerr << "Error: this ISO is not the USA retail The Two Towers disc this port supports.\n";
+            std::cerr << "Error: this ISO is not the " TT_REGION " retail The Two Towers disc this port supports.\n";
             return 2;
         }
     }
@@ -281,7 +281,7 @@ static int menu()
     for (;;) {
         std::cout << "\nThe Two Towers Recompiled -- setup\n";
         cmdStatus(false);
-        std::cout << "  1) Install from an ISO (The Two Towers, USA)\n"
+        std::cout << "  1) Install from an ISO (The Two Towers, " TT_REGION ")\n"
                      "  2) Use an extracted disc folder\n"
                      "  3) Full screen at start: " << iniGet("Display", "fullscreen", "0") << "\n"
                      "  4) Frame rate: " << iniGet("Display", "fps", "30") << "  (30 / 60 / 75 / 90 / 100 / 120 / 144 / 165 / 200 / 240 / 300 / unlocked; above 30 is experimental)\n"

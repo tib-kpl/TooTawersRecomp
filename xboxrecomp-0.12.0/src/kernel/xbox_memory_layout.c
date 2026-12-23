@@ -3250,6 +3250,17 @@ uint32_t xbox_ContiguousAlloc(uint32_t size, uint32_t alignment)
 {
     uint32_t result;
 
+    {   /* RECOMP_CONTIG_RESERVE=bytes: the window's first bytes are never handed out. The Europe image's XPP (XDK 5120) keeps a
+         * 4 KB static pool of its own at the window's first page (0x80000000-0x80001000, an address written into its code),
+         * where the USA image's does not: with the USB pool allocated on top of it, its 0xCC-filled pool blocks landed in
+         * the pool's free list. */
+        static int rsv_done;
+        if (!rsv_done) {
+            const char *e = getenv("RECOMP_CONTIG_RESERVE");
+            rsv_done = 1;
+            if (e && *e && g_contig_next == XBOX_CONTIG_BASE) g_contig_next = XBOX_CONTIG_BASE + (((uint32_t)strtoul(e, NULL, 0) + 4095u) & ~4095u);
+        }
+    }
     if (alignment < 4096) alignment = 4096;
     size = (size + 4095u) & ~4095u;   /* (whole pages: what comes back is reusable as it is) */
     if (size > 16384u && size < 36864u && getenv("RECOMP_CONTIG_ROUND")) size = 36864u;   /* (testing) the sound packets at one size: the game's sound

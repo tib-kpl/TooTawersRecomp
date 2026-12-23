@@ -84,11 +84,18 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/launcher.rc" "${TT_LAUNCHER_RC}")
 # is silently left out of the build and shows up as unresolved externals.
 file(GLOB RECOMP_GEN_SOURCES CONFIGURE_DEPENDS "src/recomp/gen/*.c")
 
+# EU disc (Europe release): the lift is of the European default.xbe (generate.py picks it by SHA-256). The hand-written
+# guest layer (twotowers_manual.c and the code that calls its functions) is keyed to the USA addresses, so the EU
+# profile builds without it until it is re-keyed (src/eu/README).
+option(TT_EU "build against the European default.xbe's lift (vanilla profile)" OFF)
+if(TT_EU)
+    add_compile_definitions(TT_EU=1)
+endif()
+
 # Core game sources
-set(GAME_SOURCES
+set(GAME_SOURCES_USA
     src/main.c
     src/recomp_manual.c
-    src/twotowers_manual.c
     src/e3hud.c
     src/heroes.c
     src/lang.c
@@ -107,6 +114,20 @@ set(GAME_SOURCES
     # src/custom_renderer.c
 )
 
+if(TT_EU)
+    # the host and the launcher only: the mod layer (menus, heroes, versus, options, net ...) reads and writes the guest at
+    # USA addresses, and is brought over to the EU image feature by feature (src/eu_stubs.c stands in for what is left out)
+    set(GAME_SOURCES src/main.c src/recomp_manual.c src/lang.c src/lang_ultra.cpp
+        tools/ultra_textures/bc7enc.cpp tools/ultra_textures/bc7decomp.cpp tools/ultra_textures/lodepng.cpp)
+else()
+    set(GAME_SOURCES ${GAME_SOURCES_USA})
+endif()
+if(TT_EU)
+    list(APPEND GAME_SOURCES src/eu_stubs.c)
+else()
+    list(APPEND GAME_SOURCES src/twotowers_manual.c)
+endif()
+
 # The recomp pipeline also generates a dispatch header and function declarations.
 # These are included by the generated .c files:
 #   src/recomp/gen/recomp_funcs.h    - extern declarations for all recompiled functions
@@ -119,7 +140,7 @@ endif()
 if(TT_ANDROID)
     # Android (android/android-arm64.toolchain.cmake): the game as the NativeActivity's library, libtwotowers.so, with
     # our own SDL2 (android/sdl_android.c) under the runtime's SDL calls
-    add_library(tt_sdl_android STATIC android/sdl_android.c android/android_main.c android/android_launcher.c android/android_storage.c android/android_tools.cpp android/env_cache.c)
+    add_library(tt_sdl_android STATIC android/sdl_android.c android/android_main.c android/android_launcher.c android/android_storage.c android/android_disc.c android/android_tools.cpp android/env_cache.c)
     target_include_directories(tt_sdl_android PUBLIC ${XBOXRECOMP_DIR}/src/third_party/SDL2/include PRIVATE ${XBOXRECOMP_DIR}/src/video/third_party ${XBOXRECOMP_DIR}/src/video)
     target_link_libraries(tt_sdl_android PUBLIC android EGL GLESv3 log aaudio dl m)
     set(TT_ANDROID_VERSION "0.5" CACHE STRING "the Android build's version (the launcher shows it)")

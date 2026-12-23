@@ -1,5 +1,6 @@
 #!/bin/bash
 # build_apk.sh <libtwotowers.so> <package folder (the Linux release's)> <out.apk> <version name> <version code>
+# TT_PACKAGE / TT_LABEL: the application id and name (default com.twotowers.recomp, "Two Towers"; the EU build uses its own).
 # Needs: TT_CLANG_DIR (llvm-mingw's or the NDK's bin, for llvm-strip), python3 with "cryptography".
 # The signing key: apk-key.pem / apk-cert.der beside this script (made once, kept private, never committed:
 # an app signed with another key cannot update it).
@@ -15,6 +16,6 @@ mkdir -p $ST/assets/g/fonts; for f in "$HERE"/fonts/*; do cp "$f" $ST/assets/g/f
 echo -n "$VN-$(date +%s)" > $ST/assets/version.txt
 python3 "$HERE/mkapk.py" $OUT --lib arm64-v8a/libtwotowers.so=$ST/lib/libtwotowers.so \
   --asset files.txt=$ST/assets/files.txt --asset version.txt=$ST/assets/version.txt --assetdir g=$ST/assets/g \
-  --label "Two Towers" --vname "$VN" --vcode $VC --icondir "$HERE/icon" \
+  --package "${TT_PACKAGE:-com.twotowers.recomp}" --label "${TT_LABEL:-Two Towers}" --vname "$VN" --vcode $VC --icondir "$HERE/icon" --dex "$HERE/picker.dex" \
   --key "$HERE/apk-key.pem" --cert "$HERE/apk-cert.der"
 rm -rf $ST
