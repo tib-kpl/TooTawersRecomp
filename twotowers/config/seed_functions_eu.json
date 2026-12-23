@@ -55,6 +55,11 @@
   "note": "pointer stored at 0x0018C128 (.rdata)"
  },
  {
+  "start": "0x0001C800",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
   "start": "0x0001CA4E",
   "observed": false,
   "note": "pointer stored at 0x0018C3B0 (.rdata)"
@@ -75,6 +80,11 @@
   "note": "pointer stored at 0x0018AE48 (.rdata)"
  },
  {
+  "start": "0x00022B70",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
   "start": "0x00022BBF",
   "observed": false,
   "note": "pointer stored at 0x0018A77C (.rdata)"
@@ -93,6 +103,11 @@
   "start": "0x000253C7",
   "observed": false,
   "note": "pointer stored at 0x00188FAC (.rdata)"
+ },
+ {
+  "start": "0x000264D0",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x0002A15C",
@@ -195,6 +210,11 @@
   "note": "pointer stored at 0x0018A47C (.rdata)"
  },
  {
+  "start": "0x0004633F",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
   "start": "0x000468DF",
   "observed": false,
   "note": "pointer stored at 0x001890E0 (.rdata)"
@@ -213,6 +233,11 @@
   "start": "0x00049BDD",
   "observed": false,
   "note": "pointer stored at 0x0018C6F8 (.rdata)"
+ },
+ {
+  "start": "0x0004D8C0",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x0004E499",
@@ -248,6 +273,11 @@
   "start": "0x000556BC",
   "observed": false,
   "note": "pointer stored at 0x00189DF4 (.rdata)"
+ },
+ {
+  "start": "0x00058F30",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x00062620",
@@ -323,6 +353,11 @@
   "start": "0x0006E9CB",
   "observed": false,
   "note": "pointer stored at 0x0018C4F8 (.rdata)"
+ },
+ {
+  "start": "0x000747E4",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x0007AA20",
@@ -443,6 +478,16 @@
   "start": "0x0009788F",
   "observed": false,
   "note": "pointer stored at 0x00189760 (.rdata)"
+ },
+ {
+  "start": "0x00097FB0",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
+  "start": "0x00097FC0",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x00098880",
@@ -673,6 +718,16 @@
   "start": "0x000A95C0",
   "observed": false,
   "note": "pointer stored at 0x001781AC (.rdata)"
+ },
+ {
+  "start": "0x000A9F92",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
+  "start": "0x000AA00A",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x000AA730",
@@ -940,14 +995,34 @@
   "note": "pointer stored at 0x0017D7F4 (.rdata)"
  },
  {
+  "start": "0x000C4708",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
   "start": "0x000C62CA",
   "observed": false,
   "note": "pointer stored at 0x001897D8 (.rdata)"
  },
  {
+  "start": "0x000C6890",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
+  "start": "0x000D17B0",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
   "start": "0x000E1049",
   "observed": false,
   "note": "pointer stored at 0x0018BB1C (.rdata)"
+ },
+ {
+  "start": "0x000E3B80",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x000E6520",
@@ -963,6 +1038,11 @@
   "start": "0x000EFABE",
   "observed": false,
   "note": "pointer stored at 0x001895EC (.rdata)"
+ },
+ {
+  "start": "0x000F44A0",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x000F76EE",
@@ -1245,6 +1325,11 @@
   "note": "pointer stored at 0x00119008 (D3D)"
  },
  {
+  "start": "0x00118FF2",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
   "start": "0x0011D6D2",
   "observed": false,
   "note": "pointer stored at 0x0011D724 (D3D)"
@@ -1373,6 +1458,11 @@
   "start": "0x00122421",
   "observed": false,
   "note": "pointer stored at 0x00122444 (D3D)"
+ },
+ {
+  "start": "0x0013C2F7",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x0013C4E0",
@@ -1965,9 +2055,24 @@
   "note": "pointer stored at 0x008F3F70 (BINKDATA)"
  },
  {
+  "start": "0x0015FA02",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
+  "start": "0x0015FFBE",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
+ },
+ {
   "start": "0x00160016",
   "observed": false,
   "note": "pointer stored at 0x00167BEC (WMADEC)"
+ },
+ {
+  "start": "0x001651F9",
+  "observed": true,
+  "note": "called by lifted code but not detected as a function (was a stub)"
  },
  {
   "start": "0x0016AB7C",

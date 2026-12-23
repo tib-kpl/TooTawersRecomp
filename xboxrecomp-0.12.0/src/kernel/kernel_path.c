@@ -657,6 +657,14 @@ static void xbox_write_partition_table(const char *path)
     fclose(f);
 }
 
+/* RECOMP_DISK_IMAGE_DIR: where the partition images live (default: the save folder). The images are made at the partitions' full
+ * sizes (about 5 GB together) and an SD card's exFAT has no sparse files, so Android keeps them in the app's own storage. */
+static const char *disk_image_dir(void)
+{
+    const char *d = getenv("RECOMP_DISK_IMAGE_DIR");
+    return (d && d[0]) ? d : s_save_dir;
+}
+
 static BOOL xbox_partition_device_path(const char *xbox_path, char *out, DWORD n)
 {
     static const char *prefix = "\\Device\\Harddisk0\\Partition";
@@ -669,7 +677,7 @@ static BOOL xbox_partition_device_path(const char *xbox_path, char *out, DWORD n
     rest = xbox_path + len + 1;
     if (*rest == '\\' || *rest == '/') rest++;
     if (*rest != '\0') return FALSE;
-    snprintf(out, n, "%s/Partition%c.img", s_save_dir, (char)digit);
+    snprintf(out, n, "%s/Partition%c.img", disk_image_dir(), (char)digit);
     return TRUE;
 }
 
@@ -757,16 +765,30 @@ void xbox_path_init(const char* game_dir, const char* save_dir)
         int i;
         mkdir_p(s_save_dir);
         for (i = 0; i < 4; i++) { snprintf(p, sizeof p, "%s/%s", s_save_dir, subs[i]); mkdir_p(p); }
-        snprintf(p, sizeof p, "%s/Partition0.img", s_save_dir);
-        xbox_write_partition_table(p);
-        /* the other partitions at the sizes the table gives; sparse files */
-        for (i = 1; i <= 5; i++) {
-            struct stat st;
-            snprintf(p, sizeof p, "%s/Partition%d.img", s_save_dir, i);
-            if (stat(p, &st) != 0 || (unsigned long long)st.st_size != part_sectors[i] * 512ull) {
-                FILE *f = fopen(p, "ab");
-                if (f) fclose(f);
-                if (truncate(p, (off_t)(part_sectors[i] * 512ull)) != 0) { /* not fatal */ }
+        {
+            const char *idir = disk_image_dir();
+            if (idir != s_save_dir) {   /* (another folder for the images: made, and the old ones in the save folder that were never used go) */
+                mkdir_p(idir);
+                for (i = 0; i <= 5; i++) {
+                    FILE *f; unsigned char b[4096]; size_t k, got = 0; int zero = 1;
+                    snprintf(p, sizeof p, "%s/Partition%d.img", s_save_dir, i);
+                    if (!(f = fopen(p, "rb"))) continue;
+                    while (zero && got < (64u << 10)) { size_t r = fread(b, 1, sizeof b, f); if (!r) break; got += r; for (k = 0; k < r; k++) if (b[k] && !(i == 0)) { zero = 0; break; } }
+                    fclose(f);
+                    if (i == 0 || zero) unlink(p);   /* (Partition0 is only the partition table, written again below) */
+                }
+            }
+            snprintf(p, sizeof p, "%s/Partition0.img", idir);
+            xbox_write_partition_table(p);
+            /* the other partitions at the sizes the table gives; sparse files */
+            for (i = 1; i <= 5; i++) {
+                struct stat st;
+                snprintf(p, sizeof p, "%s/Partition%d.img", idir, i);
+                if (stat(p, &st) != 0 || (unsigned long long)st.st_size != part_sectors[i] * 512ull) {
+                    FILE *f = fopen(p, "ab");
+                    if (f) fclose(f);
+                    if (truncate(p, (off_t)(part_sectors[i] * 512ull)) != 0) { /* not fatal */ }
+                }
             }
         }
     }

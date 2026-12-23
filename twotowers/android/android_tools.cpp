@@ -160,12 +160,14 @@ extern "C" int tt_android_iso_extract(const char *game, const char *iso, void (*
         }
     }
     /* whole: put in place (an empty game_files folder goes; one with something in it is kept aside) */
+    bool hadOld = false;
     if (fs::exists(out, ec)) {
         if (fs::is_empty(out, ec)) fs::remove(out, ec);
-        else fs::rename(out, gdir / "game_files.old", ec);
+        else { fs::remove_all(gdir / "game_files.old", ec); fs::rename(out, gdir / "game_files.old", ec); hadOld = true; }
     }
     fs::rename(part, out, ec);
-    if (ec) { undo(); return fail(L("The files could not be put in place: ", "Les fichiers n'ont pas pu etre mis en place : ") + ec.message()); }
+    if (ec) { if (hadOld) fs::rename(gdir / "game_files.old", out, ec); undo(); return fail(L("The files could not be put in place: ", "Les fichiers n'ont pas pu etre mis en place : ") + ec.message()); }
+    if (hadOld) fs::remove_all(gdir / "game_files.old", ec);   /* (the new copy is whole and checked: the old one goes) */
     if (progress) progress(1.0, "", total, total);
     return 0;
 }

@@ -230,6 +230,11 @@ static void *game_thread(void *arg)
      * as the game starts, not looked through again every two seconds on the drawing thread: a phone's storage is slow) */
     if (!getenv("RECOMP_ULTRA_BUILDER")) setenv("RECOMP_ULTRA_BUILDER", "", 1);
     if (!getenv("RECOMP_ULTRA_CUSTOM_NOWATCH")) setenv("RECOMP_ULTRA_CUSTOM_NOWATCH", "1", 1);
+    if (g_tta_act && g_tta_act->internalDataPath && !getenv("RECOMP_DISK_IMAGE_DIR")) {   /* the Xbox disk images (5 GB at full size): in the app's own storage, an SD card's exFAT has no sparse files */
+        char di[600];
+        snprintf(di, sizeof di, "%s/disk", g_tta_act->internalDataPath);
+        setenv("RECOMP_DISK_IMAGE_DIR", di, 1);
+    }
     {   /* (testing) <game folder>/env.txt: lines NAME=VALUE put in the environment, for the runtime's RECOMP_* switches and the TT_* ones */
         char ep[640]; FILE *ef;
         tta_storage_init();
@@ -287,6 +292,7 @@ static void *game_thread(void *arg)
         }
         if (r != 2) break;
     }
+    { extern void tta_skip_start(void); tta_skip_start(); }
     tta_log("starting the game in %s", g_tta_dir);
     main(1, argv);
     tta_log("the game ended");

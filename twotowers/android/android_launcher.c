@@ -65,6 +65,8 @@ static LItem s_items[] = {
       { "30", "60", "75", "90", "100", "120", "144", "165", "200", "240", "300", "unlocked" } },
     { "Button prompts", "Input", "prompts", "auto", 5, { "Automatic", "Xbox", "Xbox One", "PlayStation", "Keyboard" }, { "auto", "xbox", "xboxone", "playstation", "keyboard" } },
     { "Game storage", "Android", "storage", "", 1, { "" }, { "" } },
+    { "Disc image", "Android", "iso", "", 1, { "Choose the ISO" }, { "" } },
+    { "Skip videos with START / A", "Android", "skip_videos", "1", 2, { "Off", "On" }, { "0", "1" } },
     { "Mods", NULL, NULL, NULL, 0, { 0 }, { 0 } },
     { "Extra heroes", "Mods", "extra_heroes", "0", 4, { "Off", "Unlock by playing", "All unlocked (testing)", "Unlocked from the start" }, { "0", "1", "2", "3" } },
     { "ECTS 2002 HUD", "Mods", "e3_hud", "0", 2, { "Off", "On" }, { "0", "1" } },
@@ -95,6 +97,8 @@ static LItem s_items[] = {
 static int s_cur[NI];
 static const struct { const char *key, *hint; } s_hints[] = {
     { "fps", "Above 30 needs a fast device" },
+    { "iso", "Installs the game again from a disc image you choose" },
+    { "skip_videos", "START, A or a tap ends the logos and films" },
     { "prompts", "The buttons shown in menus and tips" },
     { "extra_heroes", "Adds the bonus playable characters" },
     { "e3_hud", "The HUD from the 2002 preview build" },
@@ -114,8 +118,11 @@ static const struct { const char *key, *hint; } s_hints[] = {
 };
 static char s_ini[600];
 static int seen_state = -1;   /* (the GLOS69 pack looked at: the state it was seen in) */
-static volatile int s_storage_req;
+static volatile int s_storage_req, s_iso_req;
 static void storage_refresh_text(void);
+int tta_ui_fr(void);
+int tta_choose_disc(char *path, size_t pn, char *label, size_t ln, char *note, size_t nn);
+int tta_install_flow(const char *iso, const char *label, char *note, size_t nn);
 
 static int item_find(const char *key) { int i; for (i = 0; i < NI; i++) if (s_items[i].key && !strcmp(s_items[i].key, key)) return i; return -1; }
 static void item_load(int i)
@@ -124,7 +131,7 @@ static void item_load(int i)
     int k;
     LItem *it = &s_items[i];
     s_cur[i] = 0;
-    if (!it->key || !strcmp(it->key, "storage")) return;
+    if (!it->key || !strcmp(it->key, "storage") || !strcmp(it->key, "iso")) return;
     GetPrivateProfileStringA(it->sec, it->key, it->def, v, sizeof v, s_ini);
     for (k = 0; k < it->n; k++) if (!strcasecmp(v, it->vals[k])) { s_cur[i] = k; return; }
     if (!strcmp(it->key, "aspect")) {   /* (a number: the phone's shape, or near one of the list) */
@@ -140,6 +147,7 @@ static void item_set(int i, int v)
     LItem *it = &s_items[i];
     if (!it->key || it->n <= 0) return;
     if (!strcmp(it->key, "storage")) { s_storage_req = 1; return; }   /* (its own screen) */
+    if (!strcmp(it->key, "iso")) { s_iso_req = 1; return; }           /* (the system picker, then the install) */
     v = (v % it->n + it->n) % it->n;
     s_cur[i] = v;
     WritePrivateProfileStringA(it->sec, it->key, it->vals[v], s_ini);
@@ -819,7 +827,7 @@ int tt_android_launcher(void)
                     const char *v = it->names[s_cur[row_item[i]]] ? it->names[s_cur[row_item[i]]] : "";
                     float bh = u * 0.62f, cx = (ctl_x0 + lx1) * 0.5f;
                     tta_ui_box(cx, cy, (lx1 - ctl_x0) * 0.5f, bh * 0.5f, u * 0.12f, 1, 1, 1, 0.06f);
-                    if (strcmp(it->key, "storage")) tta_ui_text("<", ctl_x0 + u * 0.25f, cy + px * 0.36f, px, C_MUTED, 1);
+                    if (strcmp(it->key, "storage") && strcmp(it->key, "iso")) tta_ui_text("<", ctl_x0 + u * 0.25f, cy + px * 0.36f, px, C_MUTED, 1);
                     text_r(">", lx1 - u * 0.25f, cy + px * 0.36f, px, C_MUTED, 1);
                     text_c(v, cx, cy + px * 0.36f, px * 0.92f, C_TEXT, 1);
                 }
@@ -897,6 +905,19 @@ int tt_android_launcher(void)
             s_storage_req = 0;
             if (tta_storage_screen(0)) { storage_changed = 1; play = 1; }
             else storage_refresh_text();
+            prev_b = tta_pad_buttons();
+            down = 0; dragging = 0;
+        }
+        if (s_iso_req) {   /* "Disc image": pick another .iso and install the game from it again (the launcher's way to a new copy) */
+            char path[64], label[400], note[900];
+            s_iso_req = 0;
+            tta_ui_done();
+            if (tta_choose_disc(path, sizeof path, label, sizeof label, note, sizeof note)) {
+                int ir = tta_install_flow(path, label, note, sizeof note);
+                if (ir == 0) tt_android_message(0, "The Two Towers Recompiled", tta_ui_fr() ? "Le jeu est installe depuis l'image disque." : "The game is installed from the disc image.", NULL);
+                else if (ir != 2) tt_android_message(0, "The Two Towers Recompiled", note, NULL);
+            } else if (note[0]) tt_android_message(0, "The Two Towers Recompiled", note, NULL);
+            g_tta_launcher = 1;
             prev_b = tta_pad_buttons();
             down = 0; dragging = 0;
         }

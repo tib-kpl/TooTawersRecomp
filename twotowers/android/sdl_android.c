@@ -970,7 +970,17 @@ int tta_input_event(AInputEvent *e)
     int is_pad = (src & AINPUT_SOURCE_GAMEPAD) == AINPUT_SOURCE_GAMEPAD || (src & AINPUT_SOURCE_JOYSTICK) == AINPUT_SOURCE_JOYSTICK
               || ((src & AINPUT_SOURCE_DPAD) == AINPUT_SOURCE_DPAD && (src & AINPUT_SOURCE_KEYBOARD) != AINPUT_SOURCE_KEYBOARD);
     /* (2.0.5: a keyboard's arrows come as a d-pad too, and took a player's pad slot -- a keyboard stays a keyboard) */
+    {   /* a press that can skip a film: a tap, A, Start, Enter */
+        extern void tta_skip_press(void);
+        if (type == AINPUT_EVENT_TYPE_MOTION && (src & AINPUT_SOURCE_TOUCHSCREEN) == AINPUT_SOURCE_TOUCHSCREEN
+            && (AMotionEvent_getAction(e) & AMOTION_EVENT_ACTION_MASK) == AMOTION_EVENT_ACTION_DOWN) tta_skip_press();
+        else if (type == AINPUT_EVENT_TYPE_KEY && AKeyEvent_getAction(e) == AKEY_EVENT_ACTION_DOWN) {
+            int32_t k = AKeyEvent_getKeyCode(e);
+            if (k == AKEYCODE_BUTTON_A || k == AKEYCODE_BUTTON_START || k == AKEYCODE_ENTER || k == AKEYCODE_DPAD_CENTER) tta_skip_press();
+        }
+    }
     if (type == AINPUT_EVENT_TYPE_MOTION) {
+
         if ((src & AINPUT_SOURCE_TOUCHSCREEN) == AINPUT_SOURCE_TOUCHSCREEN) {
             int32_t w = AMotionEvent_getAction(e) & AMOTION_EVENT_ACTION_MASK;
             if (s_msg_waiting && w == AMOTION_EVENT_ACTION_UP) s_msg_ok = 1;
