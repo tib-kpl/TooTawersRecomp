@@ -119,7 +119,7 @@ endif()
 if(TT_ANDROID)
     # Android (android/android-arm64.toolchain.cmake): the game as the NativeActivity's library, libtwotowers.so, with
     # our own SDL2 (android/sdl_android.c) under the runtime's SDL calls
-    add_library(tt_sdl_android STATIC android/sdl_android.c android/android_main.c android/android_launcher.c android/android_tools.cpp android/env_cache.c)
+    add_library(tt_sdl_android STATIC android/sdl_android.c android/android_main.c android/android_launcher.c android/android_storage.c android/android_tools.cpp android/env_cache.c)
     target_include_directories(tt_sdl_android PUBLIC ${XBOXRECOMP_DIR}/src/third_party/SDL2/include PRIVATE ${XBOXRECOMP_DIR}/src/video/third_party ${XBOXRECOMP_DIR}/src/video)
     target_link_libraries(tt_sdl_android PUBLIC android EGL GLESv3 log aaudio dl m)
     set(TT_ANDROID_VERSION "0.5" CACHE STRING "the Android build's version (the launcher shows it)")

@@ -13,6 +13,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 #include "tt_android.h"
 #include "SDL_gamecontroller.h"
@@ -63,6 +64,7 @@ static LItem s_items[] = {
     { "Frame rate", "Display", "fps", "30", 12, { "30 fps (original)", "60 fps", "75 fps", "90 fps", "100 fps", "120 fps", "144 fps", "165 fps", "200 fps", "240 fps", "300 fps", "Unlocked" },
       { "30", "60", "75", "90", "100", "120", "144", "165", "200", "240", "300", "unlocked" } },
     { "Button prompts", "Input", "prompts", "auto", 5, { "Automatic", "Xbox", "Xbox One", "PlayStation", "Keyboard" }, { "auto", "xbox", "xboxone", "playstation", "keyboard" } },
+    { "Game storage", "Android", "storage", "", 1, { "" }, { "" } },
     { "Mods", NULL, NULL, NULL, 0, { 0 }, { 0 } },
     { "Extra heroes", "Mods", "extra_heroes", "0", 4, { "Off", "Unlock by playing", "All unlocked (testing)", "Unlocked from the start" }, { "0", "1", "2", "3" } },
     { "ECTS 2002 HUD", "Mods", "e3_hud", "0", 2, { "Off", "On" }, { "0", "1" } },
@@ -111,6 +113,9 @@ static const struct { const char *key, *hint; } s_hints[] = {
     { "fast_cores", "Keeps the game on the device's fastest cores" },
 };
 static char s_ini[600];
+static int seen_state = -1;   /* (the GLOS69 pack looked at: the state it was seen in) */
+static volatile int s_storage_req;
+static void storage_refresh_text(void);
 
 static int item_find(const char *key) { int i; for (i = 0; i < NI; i++) if (s_items[i].key && !strcmp(s_items[i].key, key)) return i; return -1; }
 static void item_load(int i)
@@ -119,7 +124,7 @@ static void item_load(int i)
     int k;
     LItem *it = &s_items[i];
     s_cur[i] = 0;
-    if (!it->key) return;
+    if (!it->key || !strcmp(it->key, "storage")) return;
     GetPrivateProfileStringA(it->sec, it->key, it->def, v, sizeof v, s_ini);
     for (k = 0; k < it->n; k++) if (!strcasecmp(v, it->vals[k])) { s_cur[i] = k; return; }
     if (!strcmp(it->key, "aspect")) {   /* (a number: the phone's shape, or near one of the list) */
@@ -134,6 +139,7 @@ static void item_set(int i, int v)
 {
     LItem *it = &s_items[i];
     if (!it->key || it->n <= 0) return;
+    if (!strcmp(it->key, "storage")) { s_storage_req = 1; return; }   /* (its own screen) */
     v = (v % it->n + it->n) % it->n;
     s_cur[i] = v;
     WritePrivateProfileStringA(it->sec, it->key, it->vals[v], s_ini);
@@ -248,21 +254,146 @@ static void status_row(float x0, float x1, float y, float px, const char *name, 
     text_r(state, x1, y, px, C_MUTED, 1);
 }
 
+/* ---- Game storage: the phone's own storage or a mounted SD card / USB drive (android_storage.c) ----
+ * Tapped: a volume to pick it, then the button at the bottom. A pad: up / down, A to use it, B to go back. Returns 1 when
+ * another volume was chosen (saved: the app sets the game up there), 0 when nothing changed. first_run: asked once, before
+ * the game's files are anywhere; the choice is kept either way. */
+static char s_storage_val[96], s_storage_hint[600];
+static void storage_refresh_text(void)
+{
+    TtaVol v[8];
+    char fr[32];
+    int n = tta_storage_list(v, 8), i, cur = 0;
+    int k = item_find("storage");
+    for (i = 0; i < n; i++) if (!strcmp(v[i].path, g_tta_dir)) cur = i;
+    tta_fmt_size(v[cur].free_b, fr, sizeof fr);
+    snprintf(s_storage_val, sizeof s_storage_val, "%s", v[cur].name);
+    snprintf(s_storage_hint, sizeof s_storage_hint, "%s free%s. Tap to choose where the game's files are", fr, n > 1 ? "" : " (no SD card or USB drive found)");
+    if (k >= 0) { s_items[k].names[0] = s_storage_val; s_items[k].hint = s_storage_hint; }
+}
+int tta_storage_screen(int first_run)
+{
+    TtaVol v[8];
+    int n, sel = 0, cur = 0, i, result = 0, done = 0, w = 0, h = 0, was_launcher = g_tta_launcher;
+    uint32_t prev_b;
+    long last_scan = 0;
+    int down = 0;
+    float down_x = 0, down_y = 0;
+    Rect r_row[8], r_ok, r_cancel;
+    char sel_path[512];
+    n = tta_storage_list(v, 8);
+    for (i = 0; i < n; i++) if (!strcmp(v[i].path, g_tta_dir)) cur = i;
+    if (first_run) cur = 0;
+    sel = cur;
+    snprintf(sel_path, sizeof sel_path, "%s", v[sel].path);
+    pthread_mutex_lock(&s_tl); s_tqn = 0; pthread_mutex_unlock(&s_tl);
+    g_tta_launcher = 1;
+    prev_b = tta_pad_buttons();
+    memset(r_row, 0, sizeof r_row); memset(&r_ok, 0, sizeof r_ok); memset(&r_cancel, 0, sizeof r_cancel);
+    while (!done) {
+        float u, px, pad, cw, x0, x1, y, bh;
+        int k, nq;
+        uint32_t b, nb;
+        struct { int what; float x, y; } q[64];
+        long now = (long)time(NULL);
+        if (!tta_ui_begin(&w, &h)) { usleep(100000); continue; }
+        if (now != last_scan && now % 2 == 0) {   /* (a card put in or taken out while this is up) */
+            TtaVol nv[8];
+            int nn = tta_storage_list(nv, 8), found = -1;
+            last_scan = now;
+            for (i = 0; i < nn; i++) if (!strcmp(nv[i].path, sel_path)) found = i;
+            memcpy(v, nv, sizeof v); n = nn;
+            if (found < 0) { sel = 0; snprintf(sel_path, sizeof sel_path, "%s", v[0].path); } else sel = found;
+            cur = 0;
+            for (i = 0; i < n; i++) if (!first_run && !strcmp(v[i].path, g_tta_dir)) cur = i;
+        }
+        u = fminf((float)h / 11.0f, tta_dpi() * 0.36f);
+        px = u * 0.36f; pad = u * 0.55f;
+        cw = fminf(w - pad * 2, u * 15.0f);
+        x0 = (w - cw) * 0.5f; x1 = x0 + cw;
+        tta_ui_box(w * 0.5f, h * 0.5f, w * 0.5f + 4, h * 0.5f + 4, 0, C_BG, 1);
+        y = pad + px * 1.2f;
+        tta_ui_textb("Game storage", x0, y, px * 1.4f, C_TEXT, 1);
+        y += px * 1.9f;
+        tta_ui_text(first_run ? "Where should the game and its disc files go? They take about 5 GB." : "Where the game, its disc files and its saves live. Files are not moved.", x0, y, px * 0.8f, C_MUTED, 1);
+        y += px * 1.0f;
+        if (first_run) tta_ui_text("You can change this later in the launcher, Game tab.", x0, y, px * 0.8f, C_MUTED, 1);
+        y += px * 1.3f;
+        bh = u * 1.45f;
+        for (i = 0; i < n; i++) {
+            char t[160], fr[32], tot[32];
+            float cy = y + bh * 0.5f;
+            int is_cur = !first_run && i == cur, low = v[i].free_b < (5ull << 30);
+            r_row[i].x0 = x0; r_row[i].x1 = x1; r_row[i].y0 = y; r_row[i].y1 = y + bh;
+            tta_ui_box((x0 + x1) * 0.5f, cy, cw * 0.5f, bh * 0.5f, u * 0.14f, 1, 1, 1, i == sel ? 0.10f : 0.05f);
+            if (i == sel) tta_ui_ring((x0 + x1) * 0.5f, cy, cw * 0.5f, bh * 0.5f, u * 0.14f, C_ACCENT, 1);
+            tta_ui_textb(v[i].name, x0 + u * 0.4f, cy - px * 0.1f, px, C_TEXT, 1);
+            tta_fmt_size(v[i].free_b, fr, sizeof fr); tta_fmt_size(v[i].total_b, tot, sizeof tot);
+            snprintf(t, sizeof t, "%s free of %s", fr, tot);
+            tta_ui_text(t, x0 + u * 0.4f, cy + px * 1.15f, px * 0.8f, low ? 0.92f : 0.58f, low ? 0.55f : 0.60f, low ? 0.40f : 0.65f, 1);
+            if (is_cur) text_r("In use", x1 - u * 0.4f, cy + px * 0.36f, px * 0.9f, C_OK, 1);
+            y += bh + u * 0.2f;
+        }
+        if (n == 1) { tta_ui_text("No SD card or USB drive is mounted.", x0, y + px, px * 0.85f, C_MUTED, 1); y += px * 2.0f; }
+        {   /* the buttons */
+            float by = fminf((float)h - pad - u * 0.45f, y + u * 0.9f), bw = u * 4.2f;
+            int same = !first_run && sel == cur;
+            r_ok.x0 = x1 - bw; r_ok.x1 = x1; r_ok.y0 = by - u * 0.45f; r_ok.y1 = by + u * 0.45f;
+            tta_ui_box(x1 - bw * 0.5f, by, bw * 0.5f, u * 0.45f, u * 0.14f, C_ACCENT, 1);
+            textb_c(same ? "Keep" : "Use this storage", x1 - bw * 0.5f, by + px * 0.36f, px * 0.95f, 0.09f, 0.08f, 0.07f, 1);
+            memset(&r_cancel, 0, sizeof r_cancel);
+            if (!first_run) {
+                r_cancel.x0 = x1 - bw * 2 - u * 0.3f; r_cancel.x1 = x1 - bw - u * 0.3f; r_cancel.y0 = r_ok.y0; r_cancel.y1 = r_ok.y1;
+                tta_ui_ring((r_cancel.x0 + r_cancel.x1) * 0.5f, by, bw * 0.5f, u * 0.45f, u * 0.14f, C_MUTED, 1);
+                textb_c("Back", (r_cancel.x0 + r_cancel.x1) * 0.5f, by + px * 0.36f, px * 0.95f, C_TEXT, 1);
+            }
+        }
+        tta_ui_end();
+        pthread_mutex_lock(&s_tl);
+        nq = s_tqn; memcpy(q, s_tq, sizeof q); s_tqn = 0;
+        pthread_mutex_unlock(&s_tl);
+        for (k = 0; k < nq; k++) {
+            if (q[k].what == 0) { down = 1; down_x = q[k].x; down_y = q[k].y; }
+            else if (q[k].what == 2 && down) {
+                down = 0;
+                if (in_rect(r_ok, down_x, down_y)) { result = 1; done = 1; }
+                else if (!first_run && in_rect(r_cancel, down_x, down_y)) { sel = cur; done = 2; }
+                else for (i = 0; i < n; i++) if (in_rect(r_row[i], down_x, down_y)) { sel = i; snprintf(sel_path, sizeof sel_path, "%s", v[i].path); }
+            } else if (q[k].what == 3) down = 0;
+        }
+        b = tta_pad_buttons(); nb = b & ~prev_b; prev_b = b;
+        if ((nb & (1u << SDL_CONTROLLER_BUTTON_DPAD_DOWN)) && n > 0) { sel = (sel + 1) % n; snprintf(sel_path, sizeof sel_path, "%s", v[sel].path); }
+        if ((nb & (1u << SDL_CONTROLLER_BUTTON_DPAD_UP)) && n > 0) { sel = (sel + n - 1) % n; snprintf(sel_path, sizeof sel_path, "%s", v[sel].path); }
+        if (nb & (1u << SDL_CONTROLLER_BUTTON_A)) { result = 1; done = 1; }
+        if (!first_run && (nb & (1u << SDL_CONTROLLER_BUTTON_B))) { sel = cur; done = 2; }
+        usleep(16000);
+    }
+    (void)result;
+    tta_ui_done();
+    g_tta_launcher = was_launcher;
+    if (done == 2) return 0;
+    if (first_run) { tta_storage_save(v[sel].path); return sel != 0; }
+    if (!strcmp(v[sel].path, g_tta_dir)) return 0;
+    return tta_storage_save(v[sel].path) ? 1 : 0;
+}
+
 #define NTAB 5
 static int tab_of(int i) { int t = -1, k; for (k = 0; k <= i; k++) if (!s_items[k].key) t++; return t < 0 ? 0 : t; }
 static const char *tab_name(int t) { int k, n = -1; for (k = 0; k < NI; k++) if (!s_items[k].key && ++n == t) return s_items[k].label; return ""; }
 
-/* 1: Play */
+/* 1: Play; 2: another game storage was chosen (the caller sets the game up there and calls again) */
 int tt_android_launcher(void)
 {
     int i, sel = -1, play = 0, w = 0, h = 0, pack = 0, need = 0, have_ui = 0, tab = 0;
     float scroll[NTAB] = { 0 }, drag_y = 0, down_x = 0, down_y = 0;
-    int down = 0, dragging = 0;
+    int down = 0, dragging = 0, storage_changed = 0;
     uint32_t prev_b = 0;
     Rect r_play = { 0 }, r_prep = { 0 }, r_tab[NTAB], r_list = { 0 };
     int row_item[64], nrow = 0;
     float row_y[64], row_h[64], ctl_x0 = 0;
     memset(r_tab, 0, sizeof r_tab);
+    seen_state = -1;
+    s_storage_req = 0;
     snprintf(s_ini, sizeof s_ini, "%s/twotowers_recomp.ini", g_tta_dir);
     {
         float sa = tt_android_screen_aspect();
@@ -271,6 +402,7 @@ int tt_android_launcher(void)
         snprintf(s_aspect_phone_val, sizeof s_aspect_phone_val, "%.4f", sa);
     }
     lang_scan();
+    storage_refresh_text();
     for (i = 0; i < NI; i++) {
         int k;
         item_load(i);
@@ -287,7 +419,6 @@ int tt_android_launcher(void)
         pad = u * 0.55f;
         sw = fminf(fmaxf(w * 0.32f, u * 6.0f), u * 8.0f);
         {   /* (looked at once, and again when the pack has been made ready: it walks the pack's files) */
-            static int seen_state = -1;
             if (seen_state != s_ub_state && s_ub_state != 1) {
                 seen_state = s_ub_state;
                 pack = tt_android_ultra_pack_there(g_tta_dir);
@@ -402,7 +533,7 @@ int tt_android_launcher(void)
                     const char *v = it->names[s_cur[row_item[i]]] ? it->names[s_cur[row_item[i]]] : "";
                     float bh = u * 0.62f, cx = (ctl_x0 + lx1) * 0.5f;
                     tta_ui_box(cx, cy, (lx1 - ctl_x0) * 0.5f, bh * 0.5f, u * 0.12f, 1, 1, 1, 0.06f);
-                    tta_ui_text("<", ctl_x0 + u * 0.25f, cy + px * 0.36f, px, C_MUTED, 1);
+                    if (strcmp(it->key, "storage")) tta_ui_text("<", ctl_x0 + u * 0.25f, cy + px * 0.36f, px, C_MUTED, 1);
                     text_r(">", lx1 - u * 0.25f, cy + px * 0.36f, px, C_MUTED, 1);
                     text_c(v, cx, cy + px * 0.36f, px * 0.92f, C_TEXT, 1);
                 }
@@ -476,6 +607,13 @@ int tt_android_launcher(void)
         if (sel >= 0 && (nb & (1u << SDL_CONTROLLER_BUTTON_DPAD_RIGHT))) item_set(sel, s_cur[sel] + 1);
         if (sel >= 0 && (nb & (1u << SDL_CONTROLLER_BUTTON_DPAD_LEFT))) item_set(sel, s_cur[sel] - 1);
         if (nb & (1u << SDL_CONTROLLER_BUTTON_A)) { if (sel >= 0) item_set(sel, s_cur[sel] + 1); else play = s_ub_state != 1; }
+        if (s_storage_req) {   /* the Game storage screen (from a tap or A on its row) */
+            s_storage_req = 0;
+            if (tta_storage_screen(0)) { storage_changed = 1; play = 1; }
+            else storage_refresh_text();
+            prev_b = tta_pad_buttons();
+            down = 0; dragging = 0;
+        }
         (void)tab_of;
         usleep(16000);
     }
@@ -488,5 +626,5 @@ int tt_android_launcher(void)
         GetPrivateProfileStringA("Android", "half_precision", "1", v, sizeof v, s_ini);
         if (!getenv("RECOMP_GL_FP16")) setenv("RECOMP_GL_FP16", v[0] == '0' ? "0" : "1", 1);
     }
-    return 1;
+    return storage_changed ? 2 : 1;
 }

@@ -25,4 +25,14 @@ int tta_input_event(AInputEvent *e);
 int tt_android_message(unsigned flags, const char *title, const char *msg, void *win);
 
 void tta_log(const char *fmt, ...);
+
+/* android_storage.c: where the game's folder is (the phone's own storage or a mounted SD card / USB drive) */
+typedef struct { char path[512]; char name[64]; int removable; uint64_t free_b, total_b; } TtaVol;
+int tta_storage_list(TtaVol *out, int max);   /* [0] is the phone's own storage */
+int tta_storage_init(void);                   /* g_tta_dir from the saved choice; 1 when it is a removable volume */
+int tta_storage_chosen(void);
+int tta_storage_save(const char *path);
+void tta_fmt_size(uint64_t b, char *o, size_t n);
+/* android_launcher.c: the "Game storage" screen; 1 when another volume was chosen (saved) */
+int tta_storage_screen(int first_run);
 #endif

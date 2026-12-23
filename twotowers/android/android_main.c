@@ -218,44 +218,59 @@ static int install_from_iso(void)
     return 0;
 }
 
+/* the game's folder (the phone's own storage, or the SD card / USB drive chosen in "Game storage"): made, its files put in */
+static void setup_dir(void)
+{
+    char gf[600];
+    tta_storage_init();
+    mkdirs(g_tta_dir);
+    setenv("TT_ANDROID_DIR", g_tta_dir, 1);
+    if (chdir(g_tta_dir) != 0) tta_log("chdir %s: %s", g_tta_dir, strerror(errno));
+    snprintf(gf, sizeof gf, "%s/game_files", g_tta_dir);   /* (made, so it is there to copy into) */
+    mkdirs(gf);
+    extract_assets();
+}
+
 static void *game_thread(void *arg)
 {
     static char *argv[] = { "twotowers_recomp", NULL };
-    const char *base = g_tta_act->externalDataPath ? g_tta_act->externalDataPath : g_tta_act->internalDataPath;
     (void)arg;
-    snprintf(g_tta_dir, sizeof g_tta_dir, "%s", base ? base : "/sdcard/TwoTowers");
-    mkdirs(g_tta_dir);
-    setenv("TT_ANDROID_DIR", g_tta_dir, 1);
     /* (no PC launcher to start for the GLOS69 pack -- the app's own launcher makes it ready -- and textures_custom read once
      * as the game starts, not looked through again every two seconds on the drawing thread: a phone's storage is slow) */
     if (!getenv("RECOMP_ULTRA_BUILDER")) setenv("RECOMP_ULTRA_BUILDER", "", 1);
     if (!getenv("RECOMP_ULTRA_CUSTOM_NOWATCH")) setenv("RECOMP_ULTRA_CUSTOM_NOWATCH", "1", 1);
-    {   /* the build's version, for the launcher */
-    }
-    if (chdir(g_tta_dir) != 0) tta_log("chdir %s: %s", g_tta_dir, strerror(errno));
-    {   /* game_files made, so it is there to copy into */
+    tta_storage_init();
+    if (!tta_storage_chosen()) {   /* first start with a card in: where should the game (4 GB or more) live? */
+        TtaVol v[8];
         char gf[600];
-        snprintf(gf, sizeof gf, "%s/game_files", g_tta_dir);
-        mkdirs(gf);
+        struct stat st;
+        if (tta_storage_list(v, 8) > 1) {
+            snprintf(gf, sizeof gf, "%s/game_files", v[0].path);
+            if (stat(gf, &st) != 0) tta_storage_screen(1);   /* (a game already set up in the phone's own storage is kept there) */
+        }
     }
-    extract_assets();
-    while (!have_game_files()) {
-        char m[1600];
-        static int tried_iso;
-        if (!tried_iso) { tried_iso = 1; if (install_from_iso()) break; }
-        snprintf(m, sizeof m,
-                 "The game's disc files are needed (they are not part of this app).\n\n"
-                 "Connect the phone to a PC with a USB cable (File transfer), then either:\n\n"
-                 "- copy everything in the game_files folder of your Two Towers Recompiled PC install (default.xbe and the "
-                 "folders beside it) into Internal storage/Android/data/com.twotowers.recomp/files/game_files, or\n\n"
-                 "- copy your disc image (.iso) into Internal storage/Android/data/com.twotowers.recomp/files\n\n"
-                 "Then tap OK.");
-        if (tt_android_message(0, "The Two Towers Recompiled", m, NULL) != 0) sleep(2);
-        tried_iso = 0;   /* (an .iso put there now is tried at once) */
-    }
-    {   /* the launcher: Play, the mods, the textures, the settings */
-        extern int tt_android_launcher(void);
-        tt_android_launcher();
+    for (;;) {
+        int r;
+        setup_dir();
+        while (!have_game_files()) {
+            char m[1600];
+            static int tried_iso;
+            if (!tried_iso) { tried_iso = 1; if (install_from_iso()) break; }
+            snprintf(m, sizeof m,
+                     "The game's disc files are needed (they are not part of this app).\n\n"
+                     "Connect the phone to a PC with a USB cable (File transfer), then either:\n\n"
+                     "- copy everything in the game_files folder of your Two Towers Recompiled PC install (default.xbe and the "
+                     "folders beside it) into %s/game_files, or\n\n"
+                     "- copy your disc image (.iso) into %s\n\n"
+                     "Then tap OK.", g_tta_dir, g_tta_dir);
+            if (tt_android_message(0, "The Two Towers Recompiled", m, NULL) != 0) sleep(2);
+            tried_iso = 0;   /* (an .iso put there now is tried at once) */
+        }
+        {   /* the launcher: Play, the mods, the textures, the settings, the storage; 2: another storage was chosen */
+            extern int tt_android_launcher(void);
+            r = tt_android_launcher();
+        }
+        if (r != 2) break;
     }
     tta_log("starting the game in %s", g_tta_dir);
     main(1, argv);
