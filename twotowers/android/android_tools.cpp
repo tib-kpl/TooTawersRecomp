@@ -101,7 +101,7 @@ extern "C" int tt_android_iso_extract(const char *game, const char *iso, void (*
     std::ifstream in(fs::u8path(iso), std::ios::binary);
     {
         std::vector<uint8_t> xd(xbe->size);
-        if (xbe->size > (16u << 20) || !readAt(in, xbe->offset, xd.data(), xd.size())) return fail(L("The disc image could not be read.", "L'image n'a pas pu etre lue."));
+        if (xbe->size > (16u << 20) || !readAt(in, xbe->offset, xd.data(), xd.size())) return fail(L("The disc image could not be read.", "L'image n'a pas pu être lue."));
         Sha256 s;
         s.add(xd.data(), xd.size());
         std::string h = s.hex();
@@ -110,10 +110,10 @@ extern "C" int tt_android_iso_extract(const char *game, const char *iso, void (*
             char t[900];
             bool have = xbeInfo(xd, title, region, version);
             if (h == kXbeSha256Other)
-                snprintf(t, sizeof t, fr ? "Ce disque est l'edition %s de The Two Towers. Cette version de l'application ne prend en charge que l'edition %s." :
+                snprintf(t, sizeof t, fr ? "Ce disque est l'édition %s de The Two Towers. Cette version de l'application ne prend en charge que l'édition %s." :
                          "This disc is the %s edition of The Two Towers. This version of the app supports the %s edition only.", TT_REGION_OTHER, TT_REGION);
             else if (have)
-                snprintf(t, sizeof t, fr ? "Ce disque n'est pas une version prise en charge : trouve l'identifiant de titre %08X (region : %s, version %u, SHA-256 %.12s...), attendu 45410010 (edition %s, SHA-256 %.12s...)." :
+                snprintf(t, sizeof t, fr ? "Ce disque n'est pas une version prise en charge : trouvé l'identifiant de titre %08X (région : %s, version %u, SHA-256 %.12s...), attendu 45410010 (édition %s, SHA-256 %.12s...)." :
                          "This disc is not a supported version: found title id %08X (region: %s, version %u, SHA-256 %.12s...), expected 45410010 (the %s edition, SHA-256 %.12s...).",
                          title, regionName(region), version, h.c_str(), TT_REGION, kXbeSha256);
             else
@@ -133,7 +133,7 @@ extern "C" int tt_android_iso_extract(const char *game, const char *iso, void (*
         if (statvfs(gdir.c_str(), &sv) == 0) freeb = (uint64_t)sv.f_bavail * (uint64_t)sv.f_frsize;
         if (freeb && freeb < total + (64ull << 20)) {
             char t[700];
-            snprintf(t, sizeof t, fr ? "Pas assez de place : le jeu a besoin de %s et il reste %s sur ce stockage. Liberez de la place ou choisissez la carte SD dans \"Stockage du jeu\"." :
+            snprintf(t, sizeof t, fr ? "Pas assez de place : le jeu a besoin de %s et il reste %s sur ce stockage. Libérez de la place ou choisissez la carte SD dans \"Stockage du jeu\"." :
                      "Not enough free space: the game needs %s and this storage has %s left. Free some space, or choose the SD card in \"Game storage\".",
                      sizeStr(total).c_str(), sizeStr(freeb).c_str());
             return fail(t, 3);
@@ -147,14 +147,14 @@ extern "C" int tt_android_iso_extract(const char *game, const char *iso, void (*
         if (f.dir) { fs::create_directories(dst, ec); continue; }
         fs::create_directories(dst.parent_path(), ec);
         std::ofstream o(dst, std::ios::binary | std::ios::trunc);
-        if (!o) { undo(); return fail(L("Cannot write ", "Ecriture impossible : ") + dst.u8string()); }
+        if (!o) { undo(); return fail(L("Cannot write ", "Écriture impossible : ") + dst.u8string()); }
         uint64_t left = f.size, pos = f.offset;
         while (left) {
             size_t n = (size_t)std::min<uint64_t>(left, buf.size());
             if (cancel && *cancel) { o.close(); undo(); return 2; }
-            if (!readAt(in, pos, buf.data(), n)) { undo(); return fail(L("The disc image could not be read: ", "L'image n'a pas pu etre lue : ") + f.path); }
+            if (!readAt(in, pos, buf.data(), n)) { undo(); return fail(L("The disc image could not be read: ", "L'image n'a pas pu être lue : ") + f.path); }
             o.write(buf.data(), (std::streamsize)n);
-            if (!o) { undo(); return fail(L("Writing failed (is the storage full?): ", "Ecriture impossible (stockage plein ?) : ") + f.path); }
+            if (!o) { undo(); return fail(L("Writing failed (is the storage full?): ", "Écriture impossible (stockage plein ?) : ") + f.path); }
             left -= n; pos += n; done += n;
             if (progress) progress(total ? (double)done / (double)total : 1.0, f.path.c_str(), done, total);
         }
@@ -166,7 +166,7 @@ extern "C" int tt_android_iso_extract(const char *game, const char *iso, void (*
         else { fs::remove_all(gdir / "game_files.old", ec); fs::rename(out, gdir / "game_files.old", ec); hadOld = true; }
     }
     fs::rename(part, out, ec);
-    if (ec) { if (hadOld) fs::rename(gdir / "game_files.old", out, ec); undo(); return fail(L("The files could not be put in place: ", "Les fichiers n'ont pas pu etre mis en place : ") + ec.message()); }
+    if (ec) { if (hadOld) fs::rename(gdir / "game_files.old", out, ec); undo(); return fail(L("The files could not be put in place: ", "Les fichiers n'ont pas pu être mis en place : ") + ec.message()); }
     if (hadOld) fs::remove_all(gdir / "game_files.old", ec);   /* (the new copy is whole and checked: the old one goes) */
     if (progress) progress(1.0, "", total, total);
     return 0;

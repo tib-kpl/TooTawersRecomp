@@ -480,10 +480,10 @@ int tta_setup_screen(const char *note)
                          " This version of the app is for the Europe edition of the game."
 #endif
                          ,
-                         "Les fichiers du disque du jeu sont necessaires : ils ne font pas partie de l'application. Choisissez l'image disque (.iso) "
-                         "de The Two Towers, ou qu'elle soit sur cet appareil (telephone, carte SD, dossier Download). L'application installe le jeu toute seule."
+                         "Les fichiers du disque du jeu sont nécessaires : ils ne font pas partie de l'application. Choisissez l'image disque (.iso) "
+                         "de The Two Towers, où qu'elle soit sur cet appareil (téléphone, carte SD, dossier Download). L'application installe le jeu toute seule."
 #ifdef TT_EU
-                         " Cette version de l'application est pour l'edition europeenne du jeu."
+                         " Cette version de l'application est pour l'édition européenne du jeu."
 #endif
                          ), x0, y, cw, px * 0.85f, px * 1.25f, C_MUTED) + px * 0.9f;
         bh = u * 1.3f;
@@ -503,12 +503,12 @@ int tta_setup_screen(const char *note)
             if (sel == 1) tta_ui_ring((x0 + x1) * 0.5f, cy, cw * 0.5f, bh * 0.5f, u * 0.14f, C_ACCENT, 1);
             tta_fmt_size(v[cur].free_b, fr, sizeof fr);
             tta_ui_textb(TR("Game storage", "Stockage du jeu"), x0 + u * 0.4f, cy - px * 0.1f, px, C_TEXT, 1);
-            snprintf(t, sizeof t, TR("%s, %s free (about 5 GB needed). Tap to change.", "%s, %s libres (environ 5 Go necessaires). Toucher pour changer."), v[cur].name, fr);
+            snprintf(t, sizeof t, TR("%s, %s free (about 5 GB needed). Tap to change.", "%s, %s libres (environ 5 Go nécessaires). Toucher pour changer."), v[cur].name, fr);
             tta_ui_text(t, x0 + u * 0.4f, cy + px * 1.1f, px * 0.8f, C_MUTED, 1);
             y += bh + u * 0.3f; nb_btn = 2;
         } else {
             tta_fmt_size(v[0].free_b, fr, sizeof fr);
-            snprintf(t, sizeof t, TR("The game goes in the phone's own storage (%s free, about 5 GB needed).", "Le jeu sera installe dans le stockage du telephone (%s libres, environ 5 Go necessaires)."), fr);
+            snprintf(t, sizeof t, TR("The game goes in the phone's own storage (%s free, about 5 GB needed).", "Le jeu sera installé dans le stockage du téléphone (%s libres, environ 5 Go nécessaires)."), fr);
             tta_ui_text(t, x0, y + px, px * 0.8f, C_MUTED, 1);
             y += px * 2.0f;
         }
@@ -516,7 +516,7 @@ int tta_setup_screen(const char *note)
         if (note && note[0]) y = wrap_text(note, x0, y, cw, px * 0.85f, px * 1.25f, 0.92f, 0.55f, 0.40f);
         y += px * 0.6f;
         tta_ui_text(TR("Already have the game's files? Put the .iso in the app's folder or the game_files folder; it is found by itself.",
-                       "Vous avez deja les fichiers ? Mettez l'.iso dans le dossier de l'application ou dans game_files : il est trouve tout seul."),
+                       "Vous avez déjà les fichiers ? Mettez l'.iso dans le dossier de l'application ou dans game_files : il sera trouvé tout seul."),
                     x0, h - pad, px * 0.7f, C_MUTED, 1);
         tta_ui_end();
         pthread_mutex_lock(&s_tl);
@@ -566,7 +566,7 @@ int tta_choose_disc(char *path, size_t pn, char *label, size_t ln, char *note, s
     note[0] = 0;
     if (!tta_disc_pick_start()) {
         snprintf(note, nn, "%s", TR("The file picker could not be opened on this device. Put the .iso in the app's folder instead.",
-                                    "Le selecteur de fichiers n'a pas pu etre ouvert. Mettez plutot l'.iso dans le dossier de l'application."));
+                                    "Le sélecteur de fichiers n'a pas pu être ouvert. Mettez plutôt l'.iso dans le dossier de l'application."));
         return 0;
     }
     g_tta_launcher = 1;
@@ -584,7 +584,7 @@ int tta_choose_disc(char *path, size_t pn, char *label, size_t ln, char *note, s
         snprintf(label, ln, "%s", name);
         return 1;
     }
-    if (r == 3) snprintf(note, nn, "%s %s", TR("The file could not be opened:", "Le fichier n'a pas pu etre ouvert :"), name);
+    if (r == 3) snprintf(note, nn, "%s %s", TR("The file could not be opened:", "Le fichier n'a pas pu être ouvert :"), name);
     return 0;
 }
 
@@ -914,7 +914,7 @@ int tt_android_launcher(void)
             tta_ui_done();
             if (tta_choose_disc(path, sizeof path, label, sizeof label, note, sizeof note)) {
                 int ir = tta_install_flow(path, label, note, sizeof note);
-                if (ir == 0) tt_android_message(0, "The Two Towers Recompiled", tta_ui_fr() ? "Le jeu est installe depuis l'image disque." : "The game is installed from the disc image.", NULL);
+                if (ir == 0) tt_android_message(0, "The Two Towers Recompiled", tta_ui_fr() ? "Le jeu est installé depuis l'image disque." : "The game is installed from the disc image.", NULL);
                 else if (ir != 2) tt_android_message(0, "The Two Towers Recompiled", note, NULL);
             } else if (note[0]) tt_android_message(0, "The Two Towers Recompiled", note, NULL);
             g_tta_launcher = 1;

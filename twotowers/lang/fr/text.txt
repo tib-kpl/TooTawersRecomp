@@ -2155,3 +2155,109 @@ L:HEROES	HÉROS
 L:VILLAINS	MÉCHANTS
 L:HEROES VS VILLAINS	HÉROS CONTRE MÉCHANTS
 L:{A} {1} - {2} {B}   ({3} / {4} more to win)	{A} {1} - {2} {B}   (encore {3} / {4} pour gagner)
+L:Game	Jeu
+L:Unlocked	Illimitée
+L:Keyboard	Clavier
+L:Game storage	Stockage du jeu
+L:Disc image	Image disque
+L:Choose the ISO	Choisir l'ISO
+L:Skip videos with START / A	Passer les vidéos avec START / A
+L:Extra heroes	Héros supplémentaires
+L:Unlock by playing	Se débloquent en jouant
+L:All unlocked (testing)	Tous débloqués (test)
+L:Unlocked from the start	Débloqués dès le début
+L:ECTS 2002 HUD	ATH de l'ECTS 2002
+L:Orange health pickups	Soins orange
+L:Textures	Textures
+L:High resolution menu text	Texte des menus en haute résolution
+L:GLOS69 Ultra textures	Textures Ultra GLOS69
+L:Custom textures	Textures personnalisées
+L:Ultra texture size	Taille des textures Ultra
+L:Texture dumping	Export des textures
+L:Quality preset	Préréglage de qualité
+L:Performance	Performances
+L:Balanced	Équilibré
+L:Quality	Qualité
+L:Custom	Personnalisé
+L:Fast shaders	Shaders rapides
+L:Touch controls	Commandes tactiles
+L:Always shown	Toujours affichées
+L:Button size	Taille des boutons
+L:Button opacity	Opacité des boutons
+L:Faint	Discrète
+L:Strong	Forte
+L:Solid	Pleine
+L:Use fast cores only	Cœurs rapides uniquement
+L:Above 30 needs a fast device	Au-delà de 30, il faut un appareil rapide
+L:Installs the game again from a disc image you choose	Réinstalle le jeu depuis une image disque de votre choix
+L:START, A or a tap ends the logos and films	START, A ou un toucher passe les logos et les films
+L:The buttons shown in menus and tips	Les boutons affichés dans les menus et les astuces
+L:Adds the bonus playable characters	Ajoute les personnages jouables bonus
+L:The HUD from the 2002 preview build	L'ATH de la version préliminaire de 2002
+L:Health pickups as in the preview build	Soins comme dans la version préliminaire
+L:Sharper text in the menus	Texte plus net dans les menus
+L:Needs the GLOS69 pack	Nécessite le pack GLOS69
+L:Loads replacements from textures_custom	Charge les remplacements de textures_custom
+L:Largest texture loaded. Lower uses less memory	Plus grande texture chargée. Moins = moins de mémoire
+L:Saves the game's textures for modding. Slow	Enregistre les textures du jeu pour le modding. Lent
+L:Sets resolution, anti-aliasing and filtering	Règle la résolution, l'anticrénelage et le filtrage
+L:Never above the screen's own resolution	Jamais au-dessus de la résolution de l'écran
+L:Half precision colour maths. Turn off if colours look wrong	Calcul des couleurs en demi-précision. Désactiver si les couleurs sont fausses
+L:Widescreen shows more of the scene	Le grand écran montre plus de la scène
+L:Removes tearing. Can lower the frame rate	Supprime le déchirement. Peut réduire la fluidité
+L:Automatic hides them while a controller is used	Automatique : masquées quand une manette est utilisée
+L:Keeps the game on the device's fastest cores	Garde le jeu sur les cœurs les plus rapides
+L:English	Anglais
+L:Old English	Vieil anglais
+L:Old English (runes)	Vieil anglais (runes)
+L:Arabic	Arabe
+L:Bulgarian	Bulgare
+L:Czech	Tchèque
+L:Welsh	Gallois
+L:Danish	Danois
+L:German	Allemand
+L:Greek	Grec
+L:Spanish	Espagnol
+L:Spanish (Latin America)	Espagnol (Amérique latine)
+L:Finnish	Finnois
+L:French	Français
+L:Hebrew	Hébreu
+L:Hindi	Hindi
+L:Croatian	Croate
+L:Hungarian	Hongrois
+L:Indonesian	Indonésien
+L:Italian	Italien
+L:Japanese	Japonais
+L:Korean	Coréen
+L:Latin	Latin
+L:Norwegian	Norvégien
+L:Dutch	Néerlandais
+L:Old Norse	Vieux norrois
+L:Polish	Polonais
+L:Portuguese (Brazil)	Portugais (Brésil)
+L:Portuguese (Portugal)	Portugais (Portugal)
+L:Romanian	Roumain
+L:Russian	Russe
+L:Slovak	Slovaque
+L:Swedish	Suédois
+L:Thai	Thaï
+L:Turkish	Turc
+L:Ukrainian	Ukrainien
+L:Vietnamese	Vietnamien
+L:Chinese (Simplified)	Chinois (simplifié)
+L:Chinese (Traditional)	Chinois (traditionnel)
+L:%s free%s. Tap to choose where the game's files are	%s libres%s. Toucher pour choisir où sont les fichiers du jeu
+L: (no SD card or USB drive found)	 (aucune carte SD ni clé USB détectée)
+L:Where should the game and its disc files go? They take about 5 GB.	Où installer le jeu et les fichiers de son disque ? Ils prennent environ 5 Go.
+L:Where the game, its disc files and its saves live. Files are not moved.	Où se trouvent le jeu, les fichiers de son disque et ses sauvegardes. Les fichiers ne sont pas déplacés.
+L:You can change this later in the launcher, Game tab.	Vous pourrez le changer plus tard dans le lanceur, onglet Jeu.
+L:%s free of %s	%s libres sur %s
+L:In use	Utilisé
+L:No SD card or USB drive is mounted.	Aucune carte SD ni clé USB n'est montée.
+L:Keep	Conserver
+L:Use this storage	Utiliser ce stockage
+L:Resume	Reprendre
+L:Back to the launcher	Retour au lanceur
+L:Menu	Menu
+L:Choose the disc image (ISO)	Choisir l'image disque (ISO)
+L:Close	Fermer

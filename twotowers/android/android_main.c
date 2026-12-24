@@ -169,14 +169,14 @@ static int install_from_iso(void)
     r = tta_install_flow(s_iso, name, note, sizeof note);
     if (r == 0) {
         char m[900];
-        snprintf(m, sizeof m, tta_ui_fr() ? "Le jeu est installe depuis %s.\n\nVous pouvez supprimer l'image disque du telephone pour liberer sa place." :
+        snprintf(m, sizeof m, tta_ui_fr() ? "Le jeu est installé depuis %s.\n\nVous pouvez supprimer l'image disque du téléphone pour libérer sa place." :
                  "The game is installed from %s.\n\nYou can delete the disc image from the phone now to free its space.", name);
         tt_android_message(0, "The Two Towers Recompiled", m, NULL);
         return 1;
     }
     if (r != 2) {
         char m[1200];
-        snprintf(m, sizeof m, tta_ui_fr() ? "Le jeu n'a pas pu etre installe depuis %s :\n\n%s" : "The game could not be installed from %s:\n\n%s", name, note);
+        snprintf(m, sizeof m, tta_ui_fr() ? "Le jeu n'a pas pu être installé depuis %s :\n\n%s" : "The game could not be installed from %s:\n\n%s", name, note);
         tt_android_message(0, "The Two Towers Recompiled", m, NULL);
     }
     return 0;
@@ -278,7 +278,7 @@ static void *game_thread(void *arg)
                 if (tta_choose_disc(path, sizeof path, label, sizeof label, note, sizeof note)) {
                     int ir = tta_install_flow(path, label, note, sizeof note);
                     if (ir == 0) {
-                        tt_android_message(0, "The Two Towers Recompiled", tta_ui_fr() ? "Le jeu est installe.\n\nL'image disque n'est pas copiee : elle reste ou vous l'avez choisie." :
+                        tt_android_message(0, "The Two Towers Recompiled", tta_ui_fr() ? "Le jeu est installé.\n\nL'image disque n'est pas copiée : elle reste où vous l'avez choisie." :
                                            "The game is installed.\n\nThe disc image itself is not copied: it stays where you chose it.", NULL);
                         break;
                     }
