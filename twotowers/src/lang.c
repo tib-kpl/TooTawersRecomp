@@ -381,11 +381,27 @@ static void paths(void)
     if (sl) *sl = 0;
 }
 /* the language chosen; packs loaded once */
+static int s_ui_on = -1;
 int tt_lang_on(void)
 {
 #ifdef TT_EU
     /* the Europe disc carries its own languages (uk / fr / de / es / it folders, chosen by the console's language, which the
-     * Language setting gives it): the port's tables, keyed on the USA game's English text, are not laid over it */
+     * Language setting gives it): the port's tables, keyed on the USA game's English text, are not laid over the game's text.
+     * The port's own words (the F10 panel: the "L:" lines of text.txt) still are, in the same language. */
+    if (s_ui_on < 0) {
+        char ini[700], p[800];
+        const char *e = getenv("TT_LANG");
+        paths();
+        snprintf(ini, sizeof ini, "%s/twotowers_recomp.ini", s_dir);
+        GetPrivateProfileStringA("Language", "language", "en", s_code, sizeof s_code, ini);
+        if (e && *e) snprintf(s_code, sizeof s_code, "%s", e);
+        s_ui_on = 0;
+        if (s_code[0] && _stricmp(s_code, "en")) {
+            snprintf(p, sizeof p, "%s/lang/%s/text.txt", s_dir, s_code);
+            load_lines(p, 0);
+            s_ui_on = s_nt > 0;
+        }
+    }
     s_on = 0;
     return 0;
 #endif
@@ -1250,7 +1266,13 @@ const char *tt_trL(const char *en)
 {
     char k[600];
     Str8 q, *r;
-    if (!en || !tt_lang_on() || !s_nt) return en;
+    if (!en || !s_nt) return en;
+#ifdef TT_EU
+    tt_lang_on();
+    if (s_ui_on <= 0) return en;
+#else
+    if (!tt_lang_on()) return en;
+#endif
     snprintf(k, sizeof k, "L:%s", en);
     q.key = k;
     r = (Str8 *)bsearch(&q, s_t, (size_t)s_nt, sizeof *s_t, cmp_t);
@@ -1277,6 +1299,9 @@ void tt_lang_init(void)
     extern int xbox_gfxmenu_rtl;
     tt_lang_on();
     xbox_path_redirect = redirect_all;
+#ifdef TT_EU
+    if (s_ui_on > 0) { xbox_gfxmenu_tr = tt_trL; xbox_gfxmenu_face = NULL; }
+#endif
     if (s_on) {   /* the F10 panel in the language */
         xbox_gfxmenu_tr = tt_trL;
         xbox_gfxmenu_face = tt_lang_face();

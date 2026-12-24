@@ -74,3 +74,40 @@ int tta_disc_pick_poll(int *fd, char *name, size_t n, long long *size)
     fclose(f); unlink(rp);
     return 2;
 }
+
+/* The in-game menu's "Quit the game and return to the setup menu": a flag file (show_setup) for the next start, the app's launch intent
+ * started again while the game's activity is still in front (Android 10+ allows no activity start from the background), then this
+ * process ends. */
+void tta_restart_to_setup(void)
+{
+    JavaVM *vm = g_tta_act ? g_tta_act->vm : NULL;
+    JNIEnv *env = NULL;
+    char p[600];
+    FILE *f;
+    snprintf(p, sizeof p, "%s/show_setup", g_tta_dir);
+    if ((f = fopen(p, "w"))) { fputs("1", f); fclose(f); }
+    if (vm && ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) == JNI_OK || (*vm)->AttachCurrentThread(vm, &env, NULL) == JNI_OK)) {
+        jobject ctx = g_tta_act->clazz;
+        jclass cc = (*env)->GetObjectClass(env, ctx);
+        jmethodID gpm = (*env)->GetMethodID(env, cc, "getPackageManager", "()Landroid/content/pm/PackageManager;");
+        jmethodID gpn = (*env)->GetMethodID(env, cc, "getPackageName", "()Ljava/lang/String;");
+        jobject pm = (*env)->CallObjectMethod(env, ctx, gpm);
+        jstring pn = (jstring)(*env)->CallObjectMethod(env, ctx, gpn);
+        jclass pmc = (*env)->GetObjectClass(env, pm);
+        jmethodID gli = (*env)->GetMethodID(env, pmc, "getLaunchIntentForPackage", "(Ljava/lang/String;)Landroid/content/Intent;");
+        jobject in = (*env)->CallObjectMethod(env, pm, gli, pn);
+        if (in) {
+            jclass ic = (*env)->GetObjectClass(env, in);
+            jmethodID af = (*env)->GetMethodID(env, ic, "addFlags", "(I)Landroid/content/Intent;");
+            jmethodID sa = (*env)->GetMethodID(env, cc, "startActivity", "(Landroid/content/Intent;)V");
+            (*env)->CallObjectMethod(env, in, af, (jint)0x10008000);   /* NEW_TASK | CLEAR_TASK */
+            (*env)->CallVoidMethod(env, ctx, sa, in);
+        }
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    }
+    usleep(500000);
+    _exit(0);
+}
+
+static void tta_gfx_action(const char *key) { if (key && !strcmp(key, "return_setup")) tta_restart_to_setup(); }
+void tta_gfx_action_install(void) { extern void (*xbox_gfxmenu_action)(const char *key); xbox_gfxmenu_action = tta_gfx_action; }

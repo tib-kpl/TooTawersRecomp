@@ -10,7 +10,7 @@ enum { GFX_FPS, GFX_FULLSCREEN, GFX_ASPECT, GFX_SCALE, GFX_ANISO, GFX_MIPS, GFX_
        GFX_LOOK, GFX_LOOKSTR, GFX_HDR, GFX_HDRPAPER, GFX_LOD, GFX_MOVIESHARP, GFX_DMGTAKEN, GFX_DMGENEMY,
        GFX_VIB, GFX_DEADZONE, GFX_TRIGGER, GFX_BGPAUSE, GFX_BGMUTE, GFX_ACHON, GFX_FPSSHOW,
        /* (Android) the phone's own: a preset for the quality settings, the touch controls, the fast cores */
-       GFX_PRESET, GFX_TOUCH, GFX_TOUCHSIZE, GFX_TOUCHALPHA, GFX_FASTCORES, GFX_N };   /* (2.1: GFX_FPSSHOW, the frames-a-second counter) */
+       GFX_PRESET, GFX_TOUCH, GFX_TOUCHSIZE, GFX_TOUCHALPHA, GFX_FASTCORES, GFX_SETUP, GFX_N };   /* (2.1: GFX_FPSSHOW, the frames-a-second counter) */
 #define GFX_MORE0 GFX_LOOK
 /* the in-game menu shows the options before the mods; the title's mods are
  * set in its launcher, before the game starts */

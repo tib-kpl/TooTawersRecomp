@@ -1575,6 +1575,7 @@ static int kb_active(const XBOX_INPUT_STATE *s)
 }
 /* the same, -1 before anything is pressed */
 int xbox_InputLastDevice(void) { return s_last_kbm; }
+volatile unsigned xbox_input_raw_shoulders;   /* (1 = L1, 2 = R1) the controller's own, before the bindings: for the settings panel's pages */
 static volatile int s_last_pad_port;
 /* the port whose controller was used last, for the prompts: a pad on player 2's port with the keyboard on player 1's */
 int xbox_InputLastPadPort(void) { return s_last_pad_port; }
@@ -1629,6 +1630,7 @@ static DWORD input_get_raw(DWORD dwPort, XBOX_INPUT_STATE *pState)
         if ((hp.buttons & XINPUT_GAMEPAD_START) && !(prevb & XINPUT_GAMEPAD_START)) s_start_down = 1;
         prevb = hp.buttons;
     }
+    if (dwPort == 0) xbox_input_raw_shoulders = ((hp.buttons & XINPUT_GAMEPAD_LEFT_SHOULDER) ? 1u : 0u) | ((hp.buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER) ? 2u : 0u);
 
     memset(pState, 0, sizeof(XBOX_INPUT_STATE));
     pState->dwPacketNumber = hp.packet;

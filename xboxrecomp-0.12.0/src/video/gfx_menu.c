@@ -21,6 +21,8 @@
 
 #include <windows.h>   /* the real one, or src/platform/posix_include */
 #include "input/xinput_xbox.h"
+extern volatile unsigned xbox_input_raw_shoulders;
+extern int xbox_InputLastDevice(void);
 #include "input/input_bind.h"
 
 /* The game's language (set by the game, e.g. its lang.c): the panel's words
@@ -136,9 +138,11 @@ static GfxItem s_items[GFX_N] = {
     { "Touch control size", "touch_size", 4, { "Small", "Normal", "Large", "Extra large" }, { "0.8", "1", "1.2", "1.4" }, NULL },
     { "Touch control opacity", "touch_opacity", 4, { "Faint", "Normal", "Strong", "Solid" }, { "0.5", "1", "1.5", "2.2" }, NULL },
     { "Fast cores only", "fast_cores", 2, { "Off", "On" }, { "0", "1" }, "Keeps the game on the phone's fast cores (from the next start)" },
+    /* (Android) an action, not a setting: its value stays at the first and the second one asks the app to act */
+    { "Quit the game and return to the setup menu", "return_setup", 2, { "Press A or right", "Leaving..." }, { "0", "1" }, "Closes the game and shows the setup screen: storage, disc image, language, graphics" },
 };
 /* the More page's defaults (index into each item's values) */
-static const int s_more_def[GFX_N - GFX_MORE0] = { 2, 3, 0, 1, 0, 0, 3, 3, 4, 2, 0, 0, 0, 1, 0,  3, 0, 1, 1, 1 };
+static const int s_more_def[GFX_N - GFX_MORE0] = { 2, 3, 0, 1, 0, 0, 3, 3, 4, 2, 0, 0, 0, 1, 0,  3, 0, 1, 1, 1, 0 };
 /* (1.9.7 release) settings taken off the More page: kept at their defaults (HDR off, original texture distance, original
  * damage both ways, the game's own trigger pull), whatever an ini says */
 static int more_forced(int k) { return k == GFX_HDR || k == GFX_HDRPAPER || k == GFX_LOD || k == GFX_DMGTAKEN || k == GFX_DMGENEMY || k == GFX_TRIGGER; }
@@ -421,11 +425,18 @@ void xbox_GfxSetSaveHandler(void (*fn)(const char *key, const char *value)) { s_
 void xbox_GfxMenuSetAvailable(int on) { s_avail = on; }
 int xbox_GfxMenuIsOpen(void) { return s_open; }
 
+void (*xbox_gfxmenu_action)(const char *key);   /* (Android) the app's: an action row was chosen */
 static void gfx_set(int item, int v)
 {
     const GfxItem *it = &s_items[item];
     if (v < 0) v = it->n - 1;
     if (v >= it->n) v = 0;
+    if (item == GFX_SETUP) {   /* (not a setting: nothing kept) */
+#if defined(__ANDROID__)
+        if (xbox_gfxmenu_action) xbox_gfxmenu_action("return_setup");
+#endif
+        return;
+    }
     if (item == GFX_FULLSCREEN) {
         xbox_FramebufferSetFullscreen(v);
     } else {
@@ -521,6 +532,7 @@ void xbox_GfxMenuToggle(void)
 /* Pages: 0 = Graphics, 1 = Controls. Row 0 of each page picks the page.
  * Graphics rows 1..GFX_MENU_N are the options; Controls rows 1..BIND_N are the
  * actions and BIND_N + 1 resets every binding. */
+static volatile int s_pad_hint;   /* (the panel was last worked by a controller: shows its L1 / R1 page buttons) */
 static int s_page, s_row[4], s_top;          /* s_top: first action row shown */
 /* (1.9.7) page 2: the title's achievements (xbox_GfxSetAchievements), a list to look through */
 static int (*s_ach_n)(void), (*s_ach_got)(int);
@@ -701,10 +713,11 @@ void xbox_GfxMenuPad(XBOX_INPUT_STATE *st)
         for (vk = 1; vk < 256 && !any; vk++) any = xbox_InputKeyDown(vk);
         if (!any) s_capture = 0;
     } else if (!s_open && (b & XBOX_GAMEPAD_BACK) && (b & XBOX_GAMEPAD_START) && !(prev & XBOX_GAMEPAD_START))
-        xbox_GfxMenuToggle();
+        { s_pad_hint = 1; xbox_GfxMenuToggle(); }
     else if (s_open) {
         WORD dirs = (WORD)(b & 0x0F);
         nb = (WORD)(b & ~prev);
+        if (b & ~prev || xbox_input_raw_shoulders) s_pad_hint = 1;
         /* a held direction repeats after 400 ms, every 130 ms */
         if (dirs) {
             if (dirs & ~prev) rep_at = now + 400;
@@ -714,6 +727,18 @@ void xbox_GfxMenuPad(XBOX_INPUT_STATE *st)
         if (nb & XBOX_GAMEPAD_DPAD_DOWN) gfx_nav(1, 0);
         if (nb & XBOX_GAMEPAD_DPAD_LEFT) gfx_nav(0, -1);
         if (nb & XBOX_GAMEPAD_DPAD_RIGHT) gfx_nav(0, 1);
+        {   /* L1 / R1: the previous / next page (wrapping), on its first setting */
+            static unsigned psh; unsigned sh = xbox_input_raw_shoulders, ed = sh & ~psh;
+            psh = sh;
+            if (ed & 3) {
+                EnterCriticalSection(&s_lock);
+                s_page = page_next(s_page, (ed & 2) ? 1 : -1);
+                s_row[s_page] = page_rows(s_page) > 1 ? 1 : 0;
+                s_top = 0;
+                s_ver++;
+                LeaveCriticalSection(&s_lock);
+            }
+        }
         if (nb & 0x100) gfx_activate();
         if (nb & (0x200 | XBOX_GAMEPAD_START | XBOX_GAMEPAD_BACK)) xbox_GfxMenuToggle();
     }
@@ -877,6 +902,9 @@ typedef DWORD COLORREF;
 #define RGB(r, g, b) ((COLORREF)(((BYTE)(r)) | ((WORD)((BYTE)(g)) << 8) | (((DWORD)(BYTE)(b)) << 16)))
 #define DT_LEFT 0x0000
 #define DT_CENTER 0x0001
+#ifndef DT_RIGHT
+#define DT_RIGHT 0x0002
+#endif
 #define DT_VCENTER 0x0004
 #define DT_SINGLELINE 0x0020
 #define DT_NOPREFIX 0x0800
@@ -924,7 +952,7 @@ static void txt(const char *str, int x, int y, int w, int h, UINT fmt, COLORREF 
     }
     lh = xbox_TextLineHeight(f->id, f->px);
     if (tw <= 0 || lh <= 0) return;
-    tx = (fmt & DT_CENTER) ? x + (w - tw) / 2 : x;
+    tx = (fmt & DT_CENTER) ? x + (w - tw) / 2 : (fmt & DT_RIGHT) ? x + w - tw : x;
     ty = y + (h - lh) / 2;
     cov = (uint8_t *)calloc((size_t)(tw + 2) * (lh + 2), 1);
     if (!cov) return;
@@ -1020,6 +1048,10 @@ static void panel_body(int pw, int ph, int fp, int lh)
         box(border, border, pw - 2 * border, ph - 2 * border, RGB(16, 13, 9));
         y = lh / 2;
         txt(s_page == 0 ? "GRAPHICS SETTINGS" : s_page == 1 ? "CONTROLS" : s_page == 3 ? "MORE SETTINGS" : "ACHIEVEMENTS", 0, y, pw, lh * 3 / 2, DT_CENTER, gold, s_font_t);
+        if (s_pad_hint) {   /* (a controller is in use: its page buttons) */
+            txt("L1", M, y, fp * 4, lh * 3 / 2, DT_LEFT, parch, s_font_b);
+            txt("R1", pw - M - fp * 4, y, fp * 4, lh * 3 / 2, DT_RIGHT, parch, s_font_b);
+        }
         y += lh * 3 / 2;
         box(M, y + lh / 4, pw - 2 * M, border / 2 + 1, RGB(110, 92, 50));
         y += lh / 2;
@@ -1323,6 +1355,7 @@ int xbox_BannerRender(int scw, int sch, const uint32_t **px, int *w, int *h, uns
 /* (Android) the panel by touch: a tap at (x, y) in the window's pixels, or the list dragged by dy pixels */
 int xbox_GfxMenuTap(int x, int y)
 {
+    s_pad_hint = 0;
     int lx, ly, r, page, nrows, item = -1;
     if (!s_open || s_geo_lh <= 0) return 0;
     EnterCriticalSection(&s_lock);

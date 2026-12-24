@@ -179,3 +179,18 @@ extern "C" int tt_android_iso_install(const char *game, const char *iso, void (*
     s_prog = progress;
     return tt_android_iso_extract(game, iso, [](double f, const char *w, uint64_t, uint64_t) { if (s_prog) s_prog(f, w); }, nullptr, 0, err, errn) ? 1 : 0;
 }
+
+/* 1 when <game>/game_files holds the default.xbe this build accepts (its SHA-256 is read each start: 2 MB) */
+extern "C" int tt_android_xbe_ok(const char *game)
+{
+    std::error_code ec;
+    for (auto &e : fs::directory_iterator(fs::u8path(game) / "game_files", ec)) {
+        if (tta_lower(e.path().filename().string()) != "default.xbe") continue;
+        std::ifstream in(e.path(), std::ios::binary);
+        std::vector<char> b(1 << 20);
+        Sha256 s;
+        while (in) { in.read(b.data(), (std::streamsize)b.size()); s.add((const uint8_t *)b.data(), (size_t)in.gcount()); }
+        return s.hex() == kXbeSha256 ? 1 : 0;
+    }
+    return 0;
+}

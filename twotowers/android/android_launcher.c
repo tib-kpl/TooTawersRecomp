@@ -120,6 +120,7 @@ static char s_ini[600];
 static int seen_state = -1;   /* (the GLOS69 pack looked at: the state it was seen in) */
 static volatile int s_storage_req, s_iso_req;
 static void storage_refresh_text(void);
+const char *tta_tr(const char *en);
 int tta_ui_fr(void);
 int tta_choose_disc(char *path, size_t pn, char *label, size_t ln, char *note, size_t nn);
 int tta_install_flow(const char *iso, const char *label, char *note, size_t nn);
@@ -276,7 +277,7 @@ static void storage_refresh_text(void)
     for (i = 0; i < n; i++) if (!strcmp(v[i].path, g_tta_dir)) cur = i;
     tta_fmt_size(v[cur].free_b, fr, sizeof fr);
     snprintf(s_storage_val, sizeof s_storage_val, "%s", v[cur].name);
-    snprintf(s_storage_hint, sizeof s_storage_hint, "%s free%s. Tap to choose where the game's files are", fr, n > 1 ? "" : " (no SD card or USB drive found)");
+    snprintf(s_storage_hint, sizeof s_storage_hint, tta_tr("%s free%s. Tap to choose where the game's files are"), fr, n > 1 ? "" : tta_tr(" (no SD card or USB drive found)"));
     if (k >= 0) { s_items[k].names[0] = s_storage_val; s_items[k].hint = s_storage_hint; }
 }
 int tta_storage_screen(int first_run)
@@ -337,7 +338,7 @@ int tta_storage_screen(int first_run)
             if (i == sel) tta_ui_ring((x0 + x1) * 0.5f, cy, cw * 0.5f, bh * 0.5f, u * 0.14f, C_ACCENT, 1);
             tta_ui_textb(v[i].name, x0 + u * 0.4f, cy - px * 0.1f, px, C_TEXT, 1);
             tta_fmt_size(v[i].free_b, fr, sizeof fr); tta_fmt_size(v[i].total_b, tot, sizeof tot);
-            snprintf(t, sizeof t, "%s free of %s", fr, tot);
+            snprintf(t, sizeof t, tta_tr("%s free of %s"), fr, tot);
             tta_ui_text(t, x0 + u * 0.4f, cy + px * 1.15f, px * 0.8f, low ? 0.92f : 0.58f, low ? 0.55f : 0.60f, low ? 0.40f : 0.65f, 1);
             if (is_cur) text_r("In use", x1 - u * 0.4f, cy + px * 0.36f, px * 0.9f, C_OK, 1);
             y += bh + u * 0.2f;
@@ -675,6 +676,17 @@ int tta_install_flow(const char *iso, const char *label, char *note, size_t nn)
 static int tab_of(int i) { int t = -1, k; for (k = 0; k <= i; k++) if (!s_items[k].key) t++; return t < 0 ? 0 : t; }
 static const char *tab_name(int t) { int k, n = -1; for (k = 0; k < NI; k++) if (!s_items[k].key && ++n == t) return s_items[k].label; return ""; }
 
+/* the settings that are the app's own, for the game: as its environment (also when the launcher is not shown) */
+void tta_game_env(void)
+{
+    char v[64], ini[600];
+    snprintf(ini, sizeof ini, "%s/twotowers_recomp.ini", g_tta_dir);
+    GetPrivateProfileStringA("Android", "ultra_maxsize", "1024", v, sizeof v, ini);
+    if (!getenv("RECOMP_ULTRA_MAXSIZE")) setenv("RECOMP_ULTRA_MAXSIZE", v, 1);
+    GetPrivateProfileStringA("Android", "half_precision", "1", v, sizeof v, ini);
+    if (!getenv("RECOMP_GL_FP16")) setenv("RECOMP_GL_FP16", v[0] == '0' ? "0" : "1", 1);
+}
+
 /* 1: Play; 2: another game storage was chosen (the caller sets the game up there and calls again) */
 int tt_android_launcher(void)
 {
@@ -682,6 +694,7 @@ int tt_android_launcher(void)
     float scroll[NTAB] = { 0 }, drag_y = 0, down_x = 0, down_y = 0;
     int down = 0, dragging = 0, storage_changed = 0;
     uint32_t prev_b = 0;
+    int pad_used = 0;
     Rect r_play = { 0 }, r_prep = { 0 }, r_tab[NTAB], r_list = { 0 };
     int row_item[64], nrow = 0;
     float row_y[64], row_h[64], ctl_x0 = 0;
@@ -692,7 +705,7 @@ int tt_android_launcher(void)
     {
         float sa = tt_android_screen_aspect();
         if (sa < 1.4f || sa > 3.5f) sa = 20.0f / 9.0f;
-        snprintf(s_aspect_phone_name, sizeof s_aspect_phone_name, "Fit screen (%.2f:1)", sa);
+        snprintf(s_aspect_phone_name, sizeof s_aspect_phone_name, tta_tr("Fit screen (%.2f:1)"), sa);
         snprintf(s_aspect_phone_val, sizeof s_aspect_phone_val, "%.4f", sa);
     }
     lang_scan();
@@ -773,7 +786,8 @@ int tt_android_launcher(void)
                 tta_ui_text(s_ub_err, x0, y, px * 0.72f, 0.92f, 0.45f, 0.4f, 1);
             }
         }
-        tta_ui_text("Version " TT_ANDROID_VERSION, x0, h - pad, px * 0.75f, C_MUTED, 0.8f);
+        char vtxt[80]; snprintf(vtxt, sizeof vtxt, "%s %s", tta_tr("Version"), TT_ANDROID_VERSION);
+        tta_ui_text(vtxt, x0, h - pad, px * 0.75f, C_MUTED, 0.8f);
 
         /* ---- the tabs ---- */
         {
@@ -786,6 +800,11 @@ int tt_android_launcher(void)
                 tta_ui_textb(nm, tx, th * 0.5f + px * 0.4f + u * 0.1f, px, t == tab ? 0.93f : 0.58f, t == tab ? 0.93f : 0.60f, t == tab ? 0.95f : 0.65f, 1);
                 if (t == tab) tta_ui_box(tx + tw * 0.5f, th - u * 0.03f, tw * 0.5f, u * 0.03f, u * 0.03f, C_ACCENT, 1);
                 tx += tw + u * 0.85f;
+            }
+            if (pad_used) {   /* (a controller is in use: its shoulder buttons change the tab) */
+                float qx = px * 0.72f;
+                tta_ui_textb("L1", sw + u * 0.08f, th * 0.5f + qx * 0.4f + u * 0.1f, qx, 0.78f, 0.66f, 0.30f, 1);
+                tta_ui_textb("R1", (float)w - tta_ui_text_wb("R1", qx) - u * 0.12f, th * 0.5f + qx * 0.4f + u * 0.1f, qx, 0.78f, 0.66f, 0.30f, 1);
             }
             hline(sw, (float)w, th, 0.08f);
             r_list.x0 = sw; r_list.x1 = (float)w; r_list.y0 = th + 1; r_list.y1 = (float)h;
@@ -885,6 +904,8 @@ int tt_android_launcher(void)
         }
         /* a pad: up / down the rows, left / right the value, the shoulders the tabs, Start (or A on nothing) Play */
         b = tta_pad_buttons(); nb = b & ~prev_b; prev_b = b;
+        if (b) pad_used = 1;
+        if (down) pad_used = 0;
         if (nb & ((1u << SDL_CONTROLLER_BUTTON_START))) play = s_ub_state != 1;
         if (nb & (1u << SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) { tab = (tab + 1) % NTAB; sel = -1; }
         if (nb & (1u << SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) { tab = (tab + NTAB - 1) % NTAB; sel = -1; }
@@ -926,12 +947,6 @@ int tt_android_launcher(void)
     }
     g_tta_launcher = 0;
     tta_ui_done();
-    {   /* the settings that are the app's own, for the game: as its environment */
-        char v[64];
-        GetPrivateProfileStringA("Android", "ultra_maxsize", "1024", v, sizeof v, s_ini);
-        if (!getenv("RECOMP_ULTRA_MAXSIZE")) setenv("RECOMP_ULTRA_MAXSIZE", v, 1);
-        GetPrivateProfileStringA("Android", "half_precision", "1", v, sizeof v, s_ini);
-        if (!getenv("RECOMP_GL_FP16")) setenv("RECOMP_GL_FP16", v[0] == '0' ? "0" : "1", 1);
-    }
+    tta_game_env();
     return storage_changed ? 2 : 1;
 }

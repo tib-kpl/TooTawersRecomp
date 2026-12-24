@@ -1059,8 +1059,9 @@ int tta_input_event(AInputEvent *e)
 
 static GLuint s_ov_prog, s_ov_vbo, s_ov_vao, s_font_tex;
 static GLint s_ov_loc_scr;
-static stbtt_bakedchar s_glyph[2][96];   /* 0: the regular face, 1: the bold one (one atlas, side by side) */
+static stbtt_bakedchar s_glyph[2][224];   /* 0: the regular face, 1: the bold one (one atlas, side by side) */
 static float s_font_px;
+const char *(*tta_tr_hook)(const char *en);   /* (android_i18n.c) the launcher's words in the language */
 static GLuint s_img_tex;                    /* (the launcher's picture) */
 static int s_img_w, s_img_h;
 static int s_font_ok = -1;
@@ -1136,7 +1137,7 @@ static void font_load(void)
         if (!data) data = file_read(own, &n);
         if (!data) continue;
         memset(bmp, 0, 1024 * 1024);
-        if (stbtt_BakeFontBitmap(data, 0, s_font_px, bmp, 1024, 1024, 32, 96, s_glyph[f]) > 0) {
+        if (stbtt_BakeFontBitmap(data, 0, s_font_px, bmp, 1024, 1024, 32, 224, s_glyph[f]) > 0) {
             for (y = 0; y < 1024; y++) memcpy(atlas + (size_t)y * 2048 + f * 1024, bmp + (size_t)y * 1024, 1024);
             ok++;
         }
@@ -1204,12 +1205,36 @@ static void ov_shape(float cx, float cy, float hw, float hh, float rad, float r,
     float m = 2.0f;
     ov_quad(cx - hw - m, cy - hh - m, cx + hw + m, cy + hh + m, -hw - m, -hh - m, hw + m, hh + m, r, g, b, a, 1.0f, hw, hh, rad);
 }
+/* UTF-8 in, Latin-1 out (the atlas holds U+0020..U+00FF: the French letters, « », the Spanish / German / Italian ones); a few others
+ * are put as their plain forms (oe, ', ", ..., -) */
+static int ov_latin1(const char *s, unsigned char *o, int n)
+{
+    int k = 0;
+    while (*s && k < n - 3) {
+        unsigned c = (unsigned char)*s++, cp;
+        if (c < 0x80) cp = c;
+        else if ((c & 0xE0) == 0xC0 && (*s & 0xC0) == 0x80) { cp = ((c & 0x1F) << 6) | ((unsigned char)*s++ & 0x3F); }
+        else if ((c & 0xF0) == 0xE0 && (s[0] & 0xC0) == 0x80 && (s[1] & 0xC0) == 0x80) { cp = ((c & 0x0F) << 12) | (((unsigned char)s[0] & 0x3F) << 6) | ((unsigned char)s[1] & 0x3F); s += 2; }
+        else if (c >= 0xF0) { while ((*s & 0xC0) == 0x80) s++; continue; }
+        else continue;
+        if (cp == 0x153) { o[k++] = 'o'; o[k++] = 'e'; }
+        else if (cp == 0x152) { o[k++] = 'O'; o[k++] = 'E'; }
+        else if (cp == 0x2019 || cp == 0x2018) o[k++] = '\'';
+        else if (cp == 0x201C || cp == 0x201D) o[k++] = '"';
+        else if (cp == 0x2013 || cp == 0x2014) o[k++] = '-';
+        else if (cp == 0x2026) { o[k++] = '.'; o[k++] = '.'; o[k++] = '.'; }
+        else if (cp >= 32 && cp < 256 && !(cp >= 127 && cp < 160)) o[k++] = (unsigned char)cp;
+    }
+    o[k] = 0;
+    return k;
+}
 static float ov_text_wf(int font, const char *s, float px)
 {
     float x = 0, y = 0, k = px / s_font_px;
     stbtt_aligned_quad q;
     if (s_font_ok <= 0) return 0;
-    for (; *s; s++) if (*s >= 32 && *s < 127) stbtt_GetBakedQuad(s_glyph[font], 1024, 1024, *s - 32, &x, &y, &q, 1);
+    {   unsigned char u[1200]; const unsigned char *p = u; if (tta_tr_hook) s = tta_tr_hook(s); ov_latin1(s, u, sizeof u);
+        for (; *p; p++) stbtt_GetBakedQuad(s_glyph[font], 1024, 1024, *p - 32, &x, &y, &q, 1); }
     return x * k;
 }
 static void ov_textf(int font, const char *s, float x, float y, float px, float r, float g, float b, float a)   /* y: the baseline */
@@ -1217,9 +1242,11 @@ static void ov_textf(int font, const char *s, float x, float y, float px, float 
     float k = px / s_font_px, cx = 0, cy = 0;
     stbtt_aligned_quad q;
     if (s_font_ok <= 0) return;
-    for (; *s; s++) {
-        if (*s < 32 || *s >= 127) continue;
-        stbtt_GetBakedQuad(s_glyph[font], 1024, 1024, *s - 32, &cx, &cy, &q, 1);
+    unsigned char u[1200]; const unsigned char *p = u;
+    if (tta_tr_hook) s = tta_tr_hook(s);
+    ov_latin1(s, u, sizeof u);
+    for (; *p; p++) {
+        stbtt_GetBakedQuad(s_glyph[font], 1024, 1024, *p - 32, &cx, &cy, &q, 1);
         ov_quad(x + q.x0 * k, y + q.y0 * k, x + q.x1 * k, y + q.y1 * k, (q.s0 + font) * 0.5f, q.t0, (q.s1 + font) * 0.5f, q.t1, r, g, b, a, 0.0f, 0, 0, 0);
     }
 }

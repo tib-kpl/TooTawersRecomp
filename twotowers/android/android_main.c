@@ -156,6 +156,7 @@ int tta_game_files_there(void) { return have_game_files(); }
 extern int tt_android_iso_find(const char *game, char *out, int n);
 extern int tta_install_flow(const char *iso, const char *label, char *note, size_t nn);
 extern int tta_ui_fr(void);
+extern int tt_android_xbe_ok(const char *game);
 static char s_iso[600];
 static int install_from_iso(void)
 {
@@ -186,14 +187,15 @@ static int install_from_iso(void)
  * Language setting, which the launcher's Language row shows and changes, and which the game takes as the console's language */
 extern unsigned int GetPrivateProfileStringA(const char *sec, const char *key, const char *def, char *out, unsigned int n, const char *file);
 extern int WritePrivateProfileStringA(const char *sec, const char *key, const char *val, const char *file);
-static void default_language(void)
+static int default_language(void)
 {
+    { extern void tta_i18n_init(void); tta_i18n_init(); }
     char ini[600], v[32] = "", lang[3] = "", cty[3] = "", d[640];
     struct stat st;
     AConfiguration *c;
     snprintf(ini, sizeof ini, "%s/twotowers_recomp.ini", g_tta_dir);
     GetPrivateProfileStringA("Language", "language", "", v, sizeof v, ini);
-    if (v[0]) return;
+    if (v[0]) return 0;
     c = AConfiguration_new();
     AConfiguration_fromAssetManager(c, g_tta_act->assetManager);
     AConfiguration_getLanguage(c, lang);
@@ -207,6 +209,7 @@ static void default_language(void)
     if (stat(d, &st) != 0) snprintf(v, sizeof v, "en");
     WritePrivateProfileStringA("Language", "language", v, ini);
     tta_log("language: %s (the device's)", v);
+    return 1;
 }
 
 /* the game's folder (the phone's own storage, or the SD card / USB drive chosen in "Game storage"): made, its files put in */
@@ -224,6 +227,7 @@ static void setup_dir(void)
 
 static void *game_thread(void *arg)
 {
+    { extern void tta_i18n_init(void); tta_i18n_init(); }
     static char *argv[] = { "twotowers_recomp", NULL };
     (void)arg;
     /* (no PC launcher to start for the GLOS69 pack -- the app's own launcher makes it ready -- and textures_custom read once
@@ -261,11 +265,12 @@ static void *game_thread(void *arg)
         }
     }
     for (;;) {
-        int r;
+        int r, first_run;
         setup_dir();
-        default_language();
-        while (!have_game_files()) {
+        first_run = default_language();
+        while (!have_game_files() || !tt_android_xbe_ok(g_tta_dir)) {
             static char note[900];
+            if (have_game_files() && !note[0]) snprintf(note, sizeof note, "%s", tta_ui_fr() ? "Les fichiers du jeu installés ne sont pas ceux d'un disque pris en charge : choisissez de nouveau l'image disque." : "The installed game files are not those of a supported disc: choose the disc image again.");
             extern int tta_setup_screen(const char *note);
             extern int tta_choose_disc(char *path, size_t pn, char *label, size_t ln, char *note, size_t nn);
             int sr;
@@ -286,13 +291,20 @@ static void *game_thread(void *arg)
                 }
             }
         }
-        {   /* the launcher: Play, the mods, the textures, the settings, the storage; 2: another storage was chosen */
+        {   /* the launcher (Play, the mods, the textures, the settings, the storage) only when it is wanted: the first start, the game's
+             * files missing or not accepted (above), or the in-game menu asked to come back to it (show_setup). Otherwise the game starts. */
             extern int tt_android_launcher(void);
-            r = tt_android_launcher();
+            char sp[640];
+            int show = first_run;
+            snprintf(sp, sizeof sp, "%s/show_setup", g_tta_dir);
+            if (access(sp, F_OK) == 0) { show = 1; unlink(sp); }
+            if (show) r = tt_android_launcher();
+            else { extern void tta_game_env(void); tta_game_env(); r = 1; }
         }
         if (r != 2) break;
     }
     { extern void tta_skip_start(void); tta_skip_start(); }
+    { extern void tta_gfx_action_install(void); tta_gfx_action_install(); }
     tta_log("starting the game in %s", g_tta_dir);
     main(1, argv);
     tta_log("the game ended");

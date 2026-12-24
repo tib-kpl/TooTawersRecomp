@@ -2261,3 +2261,47 @@ L:Back to the launcher	Retour au lanceur
 L:Menu	Menu
 L:Choose the disc image (ISO)	Choisir l'image disque (ISO)
 L:Close	Fermer
+L:Status	État
+L:Game data	Données du jeu
+L:Ready	Prêt
+L:Not installed	Non installé
+L:Installed	Installé
+L:Needs setup	À configurer
+L:Setup failed	Échec de la configuration
+L:Menu textures	Textures des menus
+L:GLOS69 pack	Pack GLOS69
+L:Set up GLOS69 pack	Configurer le pack GLOS69
+L:More settings are in the game's F10 menu.	D'autres réglages se trouvent dans le menu F10 du jeu.
+L:One time only. Takes a few minutes.	Une seule fois. Dure quelques minutes.
+L:Recompiled	Recompilé
+L:Fit screen (%.2f:1)	Adapté à l'écran (%.2f:1)
+L:Version	Version
+L:Quit the game and return to the setup menu	Quitter le jeu et revenir au menu d'installation
+L:Press A or right	Appuyer sur A ou droite
+L:Leaving...	Fermeture...
+L:Closes the game and shows the setup screen: storage, disc image, language, graphics	Ferme le jeu et affiche l'écran d'installation : stockage, image disque, langue, graphismes
+L:MORE SETTINGS	PLUS DE PARAMÈTRES
+L:ACHIEVEMENTS	SUCCÈS
+L:Phone	Téléphone
+L:Achievements	Succès
+L:Movie sharpness	Netteté des vidéos
+L:Crisper edges in the 640 x 480 films	Contours plus nets dans les vidéos 640 x 480
+L:Touch control size	Taille des commandes tactiles
+L:Touch control opacity	Opacité des commandes tactiles
+L:Fast cores only	Cœurs rapides uniquement
+L:Automatic (hidden with a game pad)	Automatique (masquées avec une manette)
+L:Left/Right: another page	Gauche/Droite : autre page
+L:Left/Right: another page.   F9: hide the HUD.   F8: screenshot	Gauche/Droite : autre page.   F9 : masquer l'interface.   F8 : capture d'écran
+L:Drag the list for more	Faites glisser la liste pour en voir plus
+L:Earned	Obtenu
+L:Not earned yet	Pas encore obtenu
+L:Sets resolution, anti-aliasing and texture filtering together	Règle ensemble la résolution, l'anticrénelage et le filtrage des textures
+L:Keeps the game on the phone's fast cores (from the next start)	Garde le jeu sur les cœurs rapides du téléphone (au prochain démarrage)
+L:Held screen's own resolution: higher only costs speed	Résolution de l'écran tenu : plus haut ne coûte que de la vitesse
+L:Off: none are earned and no notes appear (the list is kept)	Non : aucun n'est obtenu et aucun avis n'apparaît (la liste est conservée)
+L:Hero damage	Dégâts subis par les héros
+L:Foe damage	Dégâts aux ennemis
+L:Rumble strength	Force des vibrations
+L:Stick dead zone	Zone morte du stick
+L:Pause unfocused	Pause hors focus
+L:Mute unfocused	Muet hors focus
