@@ -44,6 +44,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <sys/stat.h>
 #ifndef _WIN32
 #include <dirent.h>
@@ -1308,9 +1309,13 @@ static const char *redirect_all_base(const char *xp)   /* (SVDONOR) existing her
 /* (SVDONOR) Opt-in final overlay, after heroes and localization. */
 static const char *redirect_all(const char *xp)
 {
+#ifdef TT_EU   /* (the European build has no Versus/Survival code: nothing to donate) */
+    return redirect_all_base(xp);
+#else
     extern const char *tt_svvar_redirect(const char *,const char *);
     const char *base=redirect_all_base(xp), *donor=tt_svvar_redirect(xp,base);
     return donor ? donor : base;
+#endif
 }
 /* startup.BFF's copy, made now (its area is made before the file is read:
  * twotowers_manual.c): its size, with room */
